@@ -18,11 +18,14 @@
 | `(tabs)` | default | headerShown: false. Initial route. |
 | `trends` | default | headerShown: false. 趋势图 sub-view. |
 | `accounts` | default | headerShown: false. Asset/account management. |
+| `accounts/[id]` | default | headerShown: false. 更新账户余额 for one account. |
+| `accounts/add`, `accounts/balance` | default | headerShown: false. Adding an account: kind (`?group=`), then its balance. |
+| `accounts/goal` | default | headerShown: false. 设置目标资产 keypad page. |
 | `categories` | default | headerShown: false. Category management. |
 | `import-export` | default | headerShown: false. CSV and database data management. |
 | `about`, `privacy` | default | headerShown: false. Product/privacy information. |
 | `transaction/[id]` | default | headerShown: false. Detail. |
-| `transaction/edit/[id]` | default | Polished transaction editor. |
+| `transaction/edit/[id]` | default | Balance-update editor; expenses and income edit in `transaction/new?editId=`. |
 | `transaction/adjust`, `transaction/transfer` | default | Balance and transfer flows. |
 | `categories/add` | default | headerShown: false. Icon picker for custom categories. |
 | `budget/create`, `budget/create-name`, `budget/create-amount` | default | headerShown: false. The original budget-creation wizard. |
@@ -33,6 +36,7 @@
 | `budget/plans` | default | headerShown: false. 计划清单 list. |
 | `budget/plan` | default | headerShown: false. Create (no params) or detail (`?id=`) a savings plan. |
 | `budget/archived` | default | headerShown: false. Archived budgets and plans with 恢复. |
+| `budget/balance` | default | headerShown: false. 本月结余 history. |
 | `transaction/new` | **modal** | Add screen. |
 
 ### Tab layout — `app/(tabs)/_layout.tsx`
@@ -82,7 +86,7 @@ Only **two** visible tabs + a center FAB. `more` and `transactions` have no tab 
 | Element | Trigger → Result |
 |---|---|
 | 计划清单 card (left) | Total saved by active/completed plans and active count. Tap → `/budget/plans`. |
-| 结余 row | Display only. Shows real current-month (income − expense). |
+| 结余 row | Current-month income − expense. Tap → `/budget/balance` (本月结余: this month, 累计结余, a 收入/支出/结余 table per year). |
 | 趋势图 row (right, with mini donut) | `router.push('/trends')` → 趋势图 screen. |
 | Empty-state donut + legend | Original `icon_budget_progress` artwork when no budget exists. |
 | **+ 创建预算** button | `router.push('/budget/create')` → the original three-step wizard: 选择你想创建的预算类型 (专项/月度 cards, 下一步) → 输入预算名称 (emoji + name) → 设置预算金额 (green keypad, 完成 → back here). |
@@ -164,11 +168,11 @@ Fully wired to real data; no dead buttons here.
 | Element | Trigger → Result |
 |---|---|
 | Back chevron | `router.back()`. |
-| Card row (icon + note/amount + chevron) | `router.push('/transaction/edit/${id}')` → Edit. |
+| Card row (icon + note/amount + chevron) | Expense/income → `/transaction/new?editId=` (记一笔 filled in: amount, date, category, subcategory tray, account, note; 确定 updates). Transfer → `/transaction/transfer?groupId=`. Balance update → `/transaction/edit/${id}`. |
 | **所属预算/计划** row | Expenses only: shows the assigned budget (emoji + name) or 未归入; 不适用 for income/adjustments. Tap → `BudgetPickerSheet` (不归入预算, budgets with that month's remaining, + 新预算) → `assignTransactionToEnvelope`. |
 | Delete button (删除该笔…) | `Alert.alert` confirm → `deleteTransaction` → `router.back()`. Real. |
 
-### Edit — `app/transaction/edit/[id].tsx`
+### Edit — `app/transaction/edit/[id].tsx` (balance updates)
 | Element | Trigger → Result |
 |---|---|
 | Segment: 支出 / 收入 / **余额调整** | `setType(...)`. This is the only place 余额调整 is user-selectable as a type. |
@@ -181,13 +185,9 @@ Fully wired to real data; no dead buttons here.
 | Element | Trigger → Result |
 |---|---|
 | Back chevron | `router.back()`. |
-| 目标资产 goal row (pencil) | `onEditGoal()` → opens a **cross-platform Modal** (`showGoalModal`) with a text field + 保存. Saving persists to **`app_meta`** (survives reload; works on iOS and Android). |
-| Per-group **+ 添加** (资金/信用/储值) | Opens the Add-account modal, pre-setting the type by group. Real. |
-| Account row tap | `openEdit(account)` → opens Edit-account modal. |
-| Add modal: 取消 / 保存 / type grid | 保存 → `createAccount` → refresh. Real. |
-| Edit modal: 取消 / 保存 / type grid | 保存 → `updateAccount`. Real. |
-| Edit modal **调整余额** | `router.push('/transaction/adjust', { accountId, accountName })` → Adjust screen. Real. |
-| Edit modal **删除该账户** | `canDeleteAccount` guard → confirm alert → `deleteAccount`. Blocks if account has transactions. Real. |
+| 目标资产 goal row (pencil) | `/accounts/goal`: the green 设置目标资产 keypad (现有资产 under the prompt); 完成 saves to `app_meta`. |
+| Per-group **+ 添加** (资金/信用/储值) | `/accounts/add?group=…`: pick a kind (银行卡 → bank list), adjust the name, 下一步 → `/accounts/balance` (balance or amount owed) → 完成 creates the account (+ an opening 余额更新) → back here. |
+| Account row tap | `/accounts/[id]` 更新账户余额: card with 当前余额 and **更新余额** (→ 调整余额), the account's records by day (full dates, 余额更新 rows), **更多** → rename / change type / 删除该账户 (blocked while it has records). |
 | **账户转账** button (bottom) | `router.push('/transaction/transfer')` → **real Transfer screen.** |
 
 ### 账户转账 (Transfer) — `app/transaction/transfer.tsx`
@@ -204,7 +204,7 @@ amount, accounts, date, and note prefilled; an automatic note is rebuilt from th
 | **确定** | `createTransfer` (new) or `updateTransfer` (edit): **two `balance_adjustment` rows** (−X on source, +X on destination) sharing a `transfer_group_id`, in one SQLite transaction → `router.back()`. Disabled unless amount>0 and from≠to. Real. |
 
 ### 调整余额 (Adjust) — `app/transaction/adjust.tsx`
-Reached only from the Accounts edit modal's 调整余额.
+Reached from 更新余额 on an account's page. Opens showing the current balance; the first digit typed starts a new amount.
 | Element | Trigger → Result |
 |---|---|
 | Back | `router.back()`. |

@@ -3,7 +3,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { StartupError } from '@/components/rich/StartupError';
@@ -91,14 +91,22 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
+  // The web preview shows a phone-width column on a desktop window; narrower windows (a phone, or
+  // an iPhone Duo-sized test viewport) use their full width as the device would.
+  const { width } = useWindowDimensions();
+  const desktopPreview = Platform.OS === 'web' && width > 700;
   return (
     <GestureHandlerRootView style={styles.previewShell}>
-      <View style={styles.appFrame}>
+      <View style={[styles.appFrame, desktopPreview && styles.appFrameDesktop]}>
         <ThemeProvider value={DefaultTheme}>
           <Stack>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="trends" options={{ headerShown: false }} />
             <Stack.Screen name="accounts" options={{ headerShown: false }} />
+            <Stack.Screen name="accounts/goal" options={{ headerShown: false }} />
+            <Stack.Screen name="accounts/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="accounts/add" options={{ headerShown: false }} />
+            <Stack.Screen name="accounts/balance" options={{ headerShown: false }} />
             <Stack.Screen name="import-export" options={{ headerShown: false }} />
             <Stack.Screen name="about" options={{ headerShown: false }} />
             <Stack.Screen name="privacy" options={{ headerShown: false }} />
@@ -118,6 +126,7 @@ function RootLayoutNav() {
             <Stack.Screen name="budget/plans" options={{ headerShown: false }} />
             <Stack.Screen name="budget/plan" options={{ headerShown: false }} />
             <Stack.Screen name="budget/archived" options={{ headerShown: false }} />
+            <Stack.Screen name="budget/balance" options={{ headerShown: false }} />
             <Stack.Screen
               name="transaction/new"
               options={{ presentation: 'modal', headerShown: false }}
@@ -138,7 +147,6 @@ const styles = StyleSheet.create({
   appFrame: {
     flex: 1,
     width: '100%',
-    maxWidth: Platform.OS === 'web' ? 430 : undefined,
     backgroundColor: CARD_BACKGROUND,
     ...(Platform.OS === 'web'
       ? {
@@ -149,4 +157,6 @@ const styles = StyleSheet.create({
         }
       : null),
   },
+  appFrameDesktop: { maxWidth: 430 },
+
 });

@@ -270,6 +270,69 @@ Android, and VoiceOver/TalkBack using the buttons.
   375 and 430pt; wizard screenshots identical at 402pt; every screen checked at 375 and 430pt; iOS
   and Android bundles export.
 
+## Owner captures 14–18 — November 20, 2026
+
+Five new captures from the original (402pt iPhone; filed off-repo as
+`14-budget-balance-history` … `18-asset-goal-amount`). Measured and matched within about 1–2pt:
+
+- **本月结余** (`app/budget/balance.tsx`): 结余 on the budget tab now opens it. Shows this month's
+  balance, 累计结余, and a table per year of every month back to the first record (收入 / 支出 /
+  结余, shaded columns). Logic in `src/features/budgets/balanceHistory.ts` (tested); transfers and
+  balance updates don't count. Not captured: how years before this one are separated (we repeat the
+  year row and column titles).
+- **编辑支出 / 编辑收入:** 编辑 on a record now reopens the add-entry screen with the amount, date,
+  category, subcategory tray, account and note filled in (the saved note in placeholder grey, as
+  captured); 确定 updates the record and keeps its budget. Balance updates keep their own form.
+- **设置目标资产** (`app/accounts/goal.tsx`): the green keypad page with 现有资产 under the prompt,
+  replacing the old goal dialog. It shares `components/rich/AmountKeypadPage.tsx` with 设置预算金额
+  (unchanged pixel for pixel).
+- **更新账户余额** (`app/accounts/[id].tsx`): tapping an account opens its card (当前余额 + 更新余额)
+  and its records as Home's day list with full dates; balance updates show as the original 余额更新
+  row (art from `Assets.car`, account name under the amount) and count in that page's day totals.
+  更多 renames, retypes or deletes the account (`components/accounts/AccountEditSheet.tsx`).
+- **Fixed:** 调整余额 opened with the current balance filled in, so typed digits were ignored until
+  it was deleted; the first digit now starts a new amount.
+- **添加资金账户 / 信用账户 / 储值账户** (`app/accounts/add.tsx`): each group's 添加 opens the
+  captured page (the owner confirmed the three differ only in their options): pick a kind, adjust
+  the name in the field (a taken name is numbered: 微信 2), 下一步. 银行卡's chevron opens a bank
+  list. The 信用 / 储值 / bank options and their artwork come from the original `Assets.car`
+  (花呗, 京东白条, 借呗, 公交卡, 饭卡, 会员卡, 押金, 股票, 基金, 13 banks); their order isn't
+  captured. Step 2 (`app/accounts/balance.tsx`, not captured, modelled on 设置预算金额) takes the
+  balance today, or the amount owed for a credit account, and records it as the first 余额更新.
+  Migration v12 adds `accounts.icon` so each account keeps its kind's artwork everywhere;
+  changing an account's type in 更多 drops it back to the type's artwork. The old add-account
+  dialog is gone.
+- **Review fixes (independent code review of this batch):** 编辑 can't save before the record has
+  loaded (it would have saved a copy); in 编辑 and 调整余额 the first digit replaces the prefilled
+  amount, and a credit account's new amount stays negative; a new account and its opening balance
+  are written in one SQLite transaction (`createAccountWithBalance`); the account page shows 重新读取
+  if it can't load; 设置目标资产 keeps keys typed while the goal loads and accepts a saved 0;
+  本月结余 ignores malformed months; in a phone browser the on-screen keyboard no longer rescales
+  the layout (the height limit uses the screen there).
+- Verified: 120 tests; browser flows 107/107 (including the new 本月结余, edit, goal, account and
+  add-account flows), no page errors; iOS and Android bundles export.
+
+## iPhone Duo — November 20, 2026
+
+The foldable iPhone Duo (released October 23, 2026) is 466 × 678pt folded and 626 × 890pt open
+(both 3x, per Apple's specs and ios-resolution.com). Folded it is wider than an iPhone 16 but
+shorter than an iPhone SE once the safe areas are taken off, so width-only scaling would have
+overflowed it (the budget wizard's 下一步 would have covered the cards).
+
+- `layoutScale(width, usableHeight)` now takes the smaller of width / 393 and usable height / 678
+  (678 = the iPhone SE's 647pt at its 375/393 scale). It is identical to before on every iPhone
+  from the SE to the Pro Max (wizard screenshots unchanged at 402pt; flows unchanged at 375 and
+  393pt). Folded Duo: about 0.88; open Duo: the 430pt cap. Home and the add screen use the same
+  hook.
+- The app stays portrait-only, like the original; open, it runs at 626pt wide with the layouts
+  stretched (grids stay centred at phone width).
+- The web preview's 430pt column now applies only to desktop-wide windows, so narrow test
+  viewports render at their real width.
+- Verified in the browser at 466 × 594 and 626 × 806 (each screen less its safe areas): every
+  screen fits, and walkthrough, budget wizard, Home month, edit, 本月结余 and account flows all
+  pass. Not verified: the real device, including how iOS presents a portrait-only app when the
+  open Duo is held sideways.
+
 ## Future idea needing user research: a personal AI assistant for logging
 
 Idea (owner, November 19, 2026): let people pick an AI assistant of their choice and connect phone

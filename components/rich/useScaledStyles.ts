@@ -1,12 +1,17 @@
 import { useMemo } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { Dimensions, Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DESIGN_WIDTH, type ScaleKeep, layoutScale, scaleGeometry } from '@/src/utils/layoutScale';
 
-/** The original's width scale for this screen (width / 393, see `src/utils/layoutScale.ts`). */
+/** The original's width scale for this screen (width / 393, height-limited; `src/utils/layoutScale.ts`). */
 export function useLayoutScale(): number {
-  const { width } = useWindowDimensions();
-  return layoutScale(width);
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // In a browser the window shrinks while the on-screen keyboard is up; the screen doesn't.
+  // (Native window sizes don't change with the keyboard.)
+  const tall = Platform.OS === 'web' ? Math.max(height, Dimensions.get('screen').height) : height;
+  return layoutScale(width, tall - insets.top - insets.bottom);
 }
 
 /**

@@ -93,7 +93,8 @@ const FIXED = { navTitle: true } as const;
 const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: PRIMARY_GREEN },
   navTitle: { fontSize: 18 },
-  cards: { marginTop: 130.7, marginHorizontal: 24.7, flexDirection: 'row', gap: 10 },
+  // 152.7pt below the original title's centre, which sits 24.7pt under the safe area.
+  cards: { marginTop: 133.35, marginHorizontal: 24.7, flexDirection: 'row', gap: 10 },
   card: { flex: 1, height: 395.4, backgroundColor: '#FFFFFF' },
   pressed: { opacity: 0.85 },
   cardHead: { height: 53.7, flexDirection: 'row', alignItems: 'center' },

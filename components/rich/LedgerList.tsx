@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CategoryIcon } from '@/components/icons/CategoryIcon';
 import { DashedDivider } from '@/components/rich/DashedDivider';
@@ -16,8 +16,14 @@ export type LedgerDay = {
   inc: number;
 };
 
-/** Groups records by day, newest day first, keeping each day's record order. */
-export function groupLedgerByDay(transactions: readonly TransactionListItem[]): LedgerDay[] {
+/**
+ * Groups records by day, newest day first, keeping each day's record order. With
+ * `countAdjustments` (an account's page) balance updates count toward the day's − / + totals too.
+ */
+export function groupLedgerByDay(
+  transactions: readonly TransactionListItem[],
+  { countAdjustments = false }: { countAdjustments?: boolean } = {},
+): LedgerDay[] {
   const map = new Map<string, TransactionListItem[]>();
   for (const t of transactions) {
     const day = map.get(t.date) ?? [];
@@ -33,26 +39,31 @@ export function groupLedgerByDay(transactions: readonly TransactionListItem[]): 
       for (const t of txs) {
         if (t.type === 'expense') exp += t.amountCents;
         else if (t.type === 'income') inc += t.amountCents;
+        else if (countAdjustments && t.amountCents < 0) exp -= t.amountCents;
+        else if (countAdjustments) inc += t.amountCents;
       }
       return { date, txs, exp, inc };
     });
 }
 
-export function ledgerDateLabel(date: string): string {
-  const [, m, d] = date.split('-');
-  return `${parseInt(m, 10)}月${parseInt(d, 10)}日`;
+/** 11月3日, or 2025年1月8日 with `withYear` (an account's records span years). */
+export function ledgerDateLabel(date: string, withYear = false): string {
+  const [y, m, d] = date.split('-');
+  return `${withYear ? `${y}年` : ''}${parseInt(m, 10)}月${parseInt(d, 10)}日`;
 }
+
+const BALANCE_UPDATE_ART = require('../../assets/images/ui/icon_change_money.png');
 
 const DATE_RULE = { dashWidth: 5.5, gap: 4.5, thickness: 2 / 3, color: '#D8D8D8' } as const;
 
 /** The original day header: date on the left, the day's − / + totals stacked on the right. */
-export function LedgerDayHeader({ day }: { day: LedgerDay }) {
+export function LedgerDayHeader({ day, withYear = false }: { day: LedgerDay; withYear?: boolean }) {
   const styles = useScaledStyles(baseStyles);
   const k = useLayoutScale();
   return (
     <>
       <View style={styles.dateHeader}>
-        <Text style={styles.dateLabel}>{ledgerDateLabel(day.date)}</Text>
+        <Text style={styles.dateLabel}>{ledgerDateLabel(day.date, withYear)}</Text>
         <View style={styles.dayTotals}>
           <Text style={styles.dayExpense}>– ¥ {centsToYuan(day.exp)}</Text>
           <Text style={styles.dayIncome}>+ ¥ {centsToYuan(day.inc)}</Text>
@@ -63,8 +74,13 @@ export function LedgerDayHeader({ day }: { day: LedgerDay }) {
   );
 }
 
-/** One record row as Home draws it: category art, note (or category), path, signed amount. */
+/**
+ * One record row as Home draws it: category art, note (or category), path, signed amount. A balance
+ * update (not a transfer) is drawn as the original 余额更新 row: the update art, and the account's
+ * name under the amount.
+ */
 export function LedgerRow({ t, onPress }: { t: TransactionListItem; onPress: () => void }) {
+  const balanceUpdate = t.type === 'balance_adjustment' && !t.transferGroupId;
   const path = t.subcategory?.name
     ? `${t.category?.name ?? '分类'} › ${t.subcategory.name}`
     : (t.category?.name ?? '');
@@ -77,21 +93,32 @@ export function LedgerRow({ t, onPress }: { t: TransactionListItem; onPress: () 
       style={styles.txRow}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${t.note || t.category?.name || '记录'}，${path}，${sign === '−' ? '支出' : '收入'} ${amount} 元`}
+      accessibilityLabel={
+        balanceUpdate
+          ? `${t.note || '余额更新'}，${t.account.name}，${sign === '−' ? '减少' : '增加'} ${amount} 元`
+          : `${t.note || t.category?.name || '记录'}，${path}，${sign === '−' ? '支出' : '收入'} ${amount} 元`
+      }
     >
       <View style={styles.txIcon}>
-        <CategoryIcon id={t.category?.icon ?? undefined} name={t.category?.name} size={Math.round(34 * k * 100) / 100} />
+        {balanceUpdate ? (
+          <Image source={BALANCE_UPDATE_ART} style={{ width: 34 * k, height: 34 * k }} accessible={false} />
+        ) : (
+          <CategoryIcon id={t.category?.icon ?? undefined} name={t.category?.name} size={Math.round(34 * k * 100) / 100} />
+        )}
       </View>
-      <View style={styles.txInfo}>
+      <View style={[styles.txInfo, balanceUpdate && styles.txInfoSingle]}>
         <Text style={styles.txTitle} numberOfLines={1}>
-          {t.note || t.category?.name || '记录'}
+          {balanceUpdate ? t.note || '余额更新' : t.note || t.category?.name || '记录'}
         </Text>
-        <Text style={styles.txSub}>{path}</Text>
+        {balanceUpdate ? null : <Text style={styles.txSub}>{path}</Text>}
       </View>
-      <Text style={[styles.txAmt, t.type === 'income' && { color: INCOME_TEXT_GREEN }]}>
-        {sign}
-        {amount}
-      </Text>
+      <View style={styles.txAmtCol}>
+        <Text style={[styles.txAmt, t.type === 'income' && { color: INCOME_TEXT_GREEN }]}>
+          {sign}
+          {amount}
+        </Text>
+        {balanceUpdate ? <Text style={styles.txAccount}>{t.account.name}</Text> : null}
+      </View>
     </Pressable>
   );
 }
@@ -100,9 +127,12 @@ export function LedgerRow({ t, onPress }: { t: TransactionListItem; onPress: () 
 export function LedgerDays({
   days,
   onOpen,
+  withYear = false,
 }: {
   days: readonly LedgerDay[];
   onOpen: (t: TransactionListItem) => void;
+  /** Date headers with the year (2025年1月8日), for lists that span years. */
+  withYear?: boolean;
 }) {
   const styles = useScaledStyles(baseStyles);
   return (
@@ -110,7 +140,7 @@ export function LedgerDays({
       {days.map((day, index) => (
         <View key={day.date}>
           {index > 0 && <View style={styles.gapBand} />}
-          <LedgerDayHeader day={day} />
+          <LedgerDayHeader day={day} withYear={withYear} />
           {day.txs.map((t) => (
             <LedgerRow key={t.id} t={t} onPress={() => onOpen(t)} />
           ))}
@@ -160,7 +190,10 @@ const baseStyles = StyleSheet.create({
     marginRight: 11.3,
   },
   txInfo: { flex: 1, paddingTop: 4 },
+  txInfoSingle: { paddingTop: 0 },
   txTitle: { fontSize: 14, lineHeight: 20, color: TEXT_PRIMARY },
   txSub: { fontSize: 12, lineHeight: 16, color: '#777777', marginTop: 6.65 },
+  txAmtCol: { alignItems: 'flex-end' },
   txAmt: { fontSize: 16, color: TEXT_PRIMARY, fontVariant: ['tabular-nums'] },
+  txAccount: { marginTop: 9, fontSize: 11.5, color: TEXT_PRIMARY },
 });

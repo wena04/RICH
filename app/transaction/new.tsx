@@ -38,10 +38,11 @@ import {
   listCategoriesWithSubcategoryCounts,
   listSubcategories,
 } from "@/src/db/repo/categories";
-import { createTransaction } from "@/src/db/repo/transactions";
+import { createTransaction, getTransaction, updateTransaction } from "@/src/db/repo/transactions";
 import type {
   Category,
   Subcategory,
+  Transaction,
 } from "@/src/domain/types";
 import { sortCategoriesForDisplay } from "@/src/domain/categories";
 import { formatIsoDateCN, isIsoDate, isoDateToday } from "@/src/utils/date";
@@ -49,11 +50,17 @@ import { RICH_NUMERAL_FONT, composerHeaderTuck } from "@/constants/Design";
 import { centsToYuan } from "@/src/utils/money";
 import { newId } from "@/src/utils/id";
 import { RichChevron } from '@/components/rich/RichChevron';
+import { useLayoutScale } from '@/components/rich/useScaledStyles';
 
 export default function NewTransactionScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { date: initialDateParam } = useLocalSearchParams<{ date?: string }>();
+  const { date: initialDateParam, editId } = useLocalSearchParams<{ date?: string; editId?: string }>();
+  // Editing an expense or income reopens this screen with the record filled in, as the original does.
+  const editingId = typeof editId === "string" && editId ? editId : null;
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  // The record's amount is shown to start; the first digit typed begins a new amount.
+  const [amountPrefilled, setAmountPrefilled] = useState(false);
 
   const [type, setType] = useState<"expense" | "income">("expense");
   const [amountStr, setAmountStr] = useState("0");
@@ -86,6 +93,45 @@ export default function NewTransactionScreen() {
       setDate(initialDateParam);
     }
   }, [initialDateParam]);
+
+  useEffect(() => {
+    if (!editingId) return;
+    let live = true;
+    (async () => {
+      try {
+        const db = await getDb();
+        const record = await getTransaction(db, editingId);
+        if (!live) return;
+        if (!record || (record.type !== "expense" && record.type !== "income")) {
+          router.back();
+          return;
+        }
+        categoryLoadRequestRef.current += 1;
+        setEditing(record);
+        setType(record.type);
+        setAmountStr((record.amountCents / 100).toFixed(2));
+        setAmountPrefilled(true);
+        setDate(record.date);
+        setAccountId(record.accountId);
+        setNote(record.note ?? "");
+        setSelectedCategoryId(record.categoryId);
+        setSelectedSubId(record.subcategoryId);
+        if (record.categoryId) {
+          const rows = await listSubcategories(db, record.categoryId);
+          if (!live) return;
+          setSubcategories(rows);
+          // The original opens with the category's subcategory tray showing.
+          if (rows.length) setExpandedCategoryId(record.categoryId);
+        }
+      } catch (error) {
+        console.error("Failed to load the record to edit:", error);
+        if (live) Alert.alert("无法编辑", "找不到这笔记录，它可能已经被删除。", [{ text: "好", onPress: () => router.back() }]);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [editingId, router]);
 
   const loadChoices = useCallback(async () => {
     try {
@@ -185,6 +231,11 @@ export default function NewTransactionScreen() {
 
   // Numpad handlers
   const handleNumPress = (num: string) => {
+    if (amountPrefilled) {
+      setAmountPrefilled(false);
+      setAmountStr(num === "." ? "0." : num);
+      return;
+    }
     if (num !== "." && amountStr.replace(".", "").length >= 9) return;
     if (amountStr === "0" && num !== ".") {
       setAmountStr(num);
@@ -203,6 +254,7 @@ export default function NewTransactionScreen() {
   };
 
   const handleBackspace = () => {
+    setAmountPrefilled(false);
     if (amountStr.length <= 1) {
       setAmountStr("0");
     } else {
@@ -218,6 +270,7 @@ export default function NewTransactionScreen() {
     return cur;
   }
   function handleOperator(op: "+" | "-") {
+    setAmountPrefilled(false);
     const cur = parseFloat(amountStr) || 0;
     setPendingValue(evalPending(cur));
     setPendingOp(op);
@@ -226,6 +279,8 @@ export default function NewTransactionScreen() {
 
   async function onSave() {
     if (saving) return;
+    // Editing: wait for the record, or this would save a second copy instead of updating it.
+    if (editingId && !editing) return;
 
     const total = evalPending(parseFloat(amountStr) || 0);
     const cents = Math.round(total * 100);
@@ -242,8 +297,7 @@ export default function NewTransactionScreen() {
           ? selectedSubId
           : null;
 
-      await createTransaction(db, {
-        id: newId("txn"),
+      const fields = {
         type,
         amountCents: cents,
         date,
@@ -251,7 +305,9 @@ export default function NewTransactionScreen() {
         categoryId: selectedCategoryId,
         subcategoryId,
         note: note.trim() ? note.trim().slice(0, 100) : null,
-      });
+      };
+      if (editing) await updateTransaction(db, { ...editing, ...fields });
+      else await createTransaction(db, { id: newId("txn"), ...fields });
 
       router.back();
     } catch (e) {
@@ -288,6 +344,7 @@ export default function NewTransactionScreen() {
     !choicesError &&
     Boolean(selectedCategoryId && accountId) &&
     evalPending(parseFloat(amountStr) || 0) > 0 &&
+    !(editingId && !editing) &&
     !saving;
 
   // Chunk into rows so the subcategory zone can expand under the selected row.
@@ -297,7 +354,9 @@ export default function NewTransactionScreen() {
   // The original sizes the composer (amount line, category grid, subcategory tray) with the screen
   // width, measured on 393pt and 402pt iPhones; the header and keypad stay fixed. Values below are
   // the 393pt measurements.
-  const g = useMemo(() => composerGrid(Math.max(0.9, categoryGridWidth / 393)), [categoryGridWidth]);
+  // Width / 393 as measured, limited by height on short screens (iPhone Duo folded).
+  const gridK = useLayoutScale();
+  const g = useMemo(() => composerGrid(gridK), [gridK]);
   const categoryRows: CatCell[][] = [];
   for (let i = 0; i < displayCategories.length; i += categoryColumns) {
     categoryRows.push(displayCategories.slice(i, i + categoryColumns));
@@ -579,7 +638,7 @@ export default function NewTransactionScreen() {
             onPress={() => setShowAccountPicker(true)}
           >
             {selectedAccount ? (
-              <AccountIcon type={selectedAccount.type} size={24} />
+              <AccountIcon type={selectedAccount.type} icon={selectedAccount.icon} size={24} />
             ) : (
               <Image source={require("../../assets/images/ui/icon_edit_black.png")} style={styles.barIcon} accessible={false} />
             )}
@@ -597,7 +656,8 @@ export default function NewTransactionScreen() {
             <Image source={require("../../assets/images/ui/icon_describe.png")} style={styles.noteIcon} accessible={false} />
             <TextInput
               ref={noteInputRef}
-              style={styles.noteTextInput}
+              // A saved note shows in the placeholder grey until it is edited, as in the original.
+              style={[styles.noteTextInput, editing && !noteFocused && note === (editing.note ?? "") && styles.noteSaved]}
               value={note}
               onChangeText={(v) => setNote(v.slice(0, 100))}
               onFocus={() => setNoteFocused(true)}
@@ -641,7 +701,7 @@ export default function NewTransactionScreen() {
                     }}
                   >
                     <View style={styles.accountSheetIcon}>
-                      <AccountIcon type={acc.type} size={22} />
+                      <AccountIcon type={acc.type} icon={acc.icon} size={22} />
                     </View>
                     <Text style={styles.accountSheetName}>{acc.name}</Text>
                     <Text style={styles.accountSheetBal}>
@@ -936,6 +996,7 @@ const styles = StyleSheet.create({
     color: TEXT_PRIMARY,
     padding: 0,
   },
+  noteSaved: { color: "#AFAFAF" },
   accountSheetOverlay: {
     flex: 1,
     justifyContent: "flex-end",

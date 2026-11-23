@@ -159,6 +159,11 @@ export default function TransactionDetailScreen() {
 
   function onEdit() {
     if (transfer) router.push({ pathname: '/transaction/transfer', params: { groupId: transfer.groupId } });
+    // Expenses and income reopen the add-entry screen filled in (as the original does); balance
+    // adjustments keep their own form.
+    else if (type === 'expense' || type === 'income') {
+      router.push({ pathname: '/transaction/new', params: { editId: id } });
+    }
     else router.push(`/transaction/edit/${id}`);
   }
 

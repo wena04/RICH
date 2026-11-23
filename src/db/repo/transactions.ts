@@ -27,6 +27,7 @@ export type TransactionFilter = {
   /** A subcategory id, or `null` for records filed under the category itself. */
   subcategoryId?: string | null;
   envelopeId?: string;
+  accountId?: string;
 };
 
 function filterClause(filter: TransactionFilter): { where: string; params: (string | number)[] } {
@@ -57,6 +58,10 @@ function filterClause(filter: TransactionFilter): { where: string; params: (stri
   if (filter.envelopeId) {
     clauses.push('t.budget_envelope_id = ?');
     params.push(filter.envelopeId);
+  }
+  if (filter.accountId) {
+    clauses.push('t.account_id = ?');
+    params.push(filter.accountId);
   }
   return { where: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
 }

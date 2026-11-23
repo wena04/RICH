@@ -400,4 +400,10 @@ export const migrations: Migration[] = [
       `DROP TABLE transfer_pairs;`,
     ],
   },
+  {
+    // The original account kind (微信, 支付宝, 招商银行, 花呗 …): which artwork to draw. Accounts made
+    // before this keep NULL and are drawn by their type.
+    version: 12,
+    statements: [`ALTER TABLE accounts ADD COLUMN icon TEXT;`],
+  },
 ];

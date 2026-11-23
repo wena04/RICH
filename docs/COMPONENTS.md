@@ -62,7 +62,8 @@ Color use is deliberately restrained:
   (nav bars, keypads, the 选择时间 picker) stay fixed. Screens wrap their sheet with
   `useScaledStyles(baseStyles, { measuredAt?, keep? })` from `components/rich/useScaledStyles.ts`
   (`keep` lists styles or keys measured as fixed; `measuredAt: 402` for the budget wizard, which
-  was measured on a 402pt phone). The rule is `src/utils/layoutScale.ts`, clamped to 0.9-430/393.
+  was measured on a 402pt phone). The rule is `src/utils/layoutScale.ts`: the smaller of width / 393 and usable height / 678
+  (short screens such as the folded iPhone Duo), clamped to 0.85-430/393.
 
 ## 2. Reusable primitives
 

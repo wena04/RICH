@@ -5,9 +5,21 @@
  */
 export const DESIGN_WIDTH = 393;
 
-/** width / 393, kept between 0.9 (iPhone SE leaves room) and 430pt (Pro Max). */
-export function layoutScale(width: number): number {
-  return Math.max(0.9, Math.min(width, 430) / DESIGN_WIDTH);
+/**
+ * The height every screen fits in at scale 1, between the safe areas: the iPhone SE's 647pt at
+ * its 375/393 scale. A screen shorter than its width suggests (the iPhone Duo folded, 466 × 678pt)
+ * scales by height instead, so phone layouts still fit.
+ */
+export const DESIGN_USABLE_HEIGHT = 678;
+
+/**
+ * width / 393, or usable height / 678 when that is smaller, kept between 0.85 and 430/393 (Pro
+ * Max). Identical to width / 393 on every iPhone from the SE to the Pro Max.
+ */
+export function layoutScale(width: number, usableHeight = Number.POSITIVE_INFINITY): number {
+  const byWidth = Math.min(width, 430) / DESIGN_WIDTH;
+  const byHeight = usableHeight / DESIGN_USABLE_HEIGHT;
+  return Math.max(0.85, Math.min(byWidth, byHeight));
 }
 
 /**

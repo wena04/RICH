@@ -459,7 +459,7 @@ export default function EditTransactionScreen() {
                   pressed && styles.controlPressed,
                 ]}
               >
-                <AccountIcon type={account.type} size={16} />
+                <AccountIcon type={account.type} icon={account.icon} size={16} />
                 <Text
                   numberOfLines={1}
                   style={[styles.accountText, active && styles.accountTextActive]}

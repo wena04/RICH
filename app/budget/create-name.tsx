@@ -117,7 +117,7 @@ const baseStyles = StyleSheet.create({
   navTitle: { fontSize: 18 },
   headerActionSlot: { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'center' },
   headerAction: { fontSize: 17, color: TEXT_PRIMARY },
-  top: { paddingTop: 28.2, paddingBottom: 43.7, paddingHorizontal: 24.7, backgroundColor: PRIMARY_GREEN },
+  top: { paddingTop: 30.85, paddingBottom: 43.7, paddingHorizontal: 24.7, backgroundColor: PRIMARY_GREEN },
   field: {
     height: 56.6,
     paddingLeft: 11.7,

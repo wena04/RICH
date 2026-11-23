@@ -271,12 +271,18 @@ export default function BudgetScreen() {
           </Text>
         </Pressable>
         <View style={styles.summaryRight}>
-          <View style={styles.summaryRow}>
+          {/* Opens the original 本月结余 page: this month, the running total, every month by year. */}
+          <Pressable
+            style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
+            onPress={() => router.push('/budget/balance')}
+            accessibilityRole="button"
+            accessibilityLabel={`结余 ${ready ? centsToYuan(summary.balanceCents) : ''} 元，查看每月结余`}
+          >
             <Text style={styles.summaryKey}>结余</Text>
             <Text style={styles.summaryValue}>
               ¥ {ready ? centsToYuan(summary.balanceCents).replace('-', '−') : '—'}
             </Text>
-          </View>
+          </Pressable>
           <Pressable
             style={[styles.summaryRow, styles.summaryDivider]}
             onPress={() => router.push('/trends')}

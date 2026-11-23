@@ -19,7 +19,7 @@ import {
 } from "@/constants/Colors";
 import { RICH_SPACING, RICH_TYPE } from "@/constants/Design";
 import { getDb } from "@/src/db/db";
-import { getAccountBalance } from "@/src/db/repo/accounts";
+import { getAccountBalance, listAccounts } from "@/src/db/repo/accounts";
 import { createTransaction } from "@/src/db/repo/transactions";
 import { isoDateToday } from "@/src/utils/date";
 import { newId } from "@/src/utils/id";
@@ -35,6 +35,10 @@ export default function AdjustBalanceScreen() {
 
   const [currentCents, setCurrentCents] = useState<number | null>(null);
   const [targetStr, setTargetStr] = useState("0");
+  // The current balance is shown to start; the first digit typed begins a new amount.
+  const [touched, setTouched] = useState(false);
+  // A credit account (花呗, a credit card) owes money, so a new amount typed for it stays negative.
+  const [credit, setCredit] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -42,7 +46,8 @@ export default function AdjustBalanceScreen() {
       if (!accountId) return;
       try {
         const db = await getDb();
-        const bal = await getAccountBalance(db, accountId);
+        const [bal, accounts] = await Promise.all([getAccountBalance(db, accountId), listAccounts(db)]);
+        setCredit(accounts.find((a) => a.id === accountId)?.type === "credit");
         setCurrentCents(bal);
         setTargetStr(centsToYuan(bal));
       } catch (error) {
@@ -52,18 +57,21 @@ export default function AdjustBalanceScreen() {
   }, [accountId]);
 
   const handleNumPress = (num: string) => {
-    if (targetStr === "0" && num !== ".") {
-      setTargetStr(num);
-    } else if (num === "." && targetStr.includes(".")) {
-      return;
-    } else if (targetStr.includes(".") && targetStr.split(".")[1]?.length >= 2) {
-      return;
-    } else {
-      setTargetStr(targetStr + num);
-    }
+    // A new amount for a credit account that owes money stays negative; ± flips it.
+    const base = touched ? targetStr : credit && targetStr.startsWith("-") ? "-0" : "0";
+    setTouched(true);
+    const negative = base.startsWith("-");
+    const digits = negative ? base.slice(1) : base;
+    let next: string;
+    if (digits === "0" && num !== ".") next = num;
+    else if (num === "." && digits.includes(".")) next = digits;
+    else if (digits.includes(".") && digits.split(".")[1]?.length >= 2) next = digits;
+    else next = digits + num;
+    setTargetStr(negative ? `-${next}` : next);
   };
 
   const handleBackspace = () => {
+    setTouched(true);
     if (targetStr.length <= 1) {
       setTargetStr("0");
     } else {
@@ -73,6 +81,7 @@ export default function AdjustBalanceScreen() {
 
   const handleToggleSign = () => {
     if (targetStr === "0") return;
+    setTouched(true);
     setTargetStr(targetStr.startsWith("-") ? targetStr.slice(1) : `-${targetStr}`);
   };
 

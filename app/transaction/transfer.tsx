@@ -164,7 +164,7 @@ export default function TransferScreen() {
         >
           {chosen ? (
             <View style={styles.selIconChosen}>
-              <AccountIcon type={chosen.type} size={20} />
+              <AccountIcon type={chosen.type} icon={chosen.icon} size={20} />
             </View>
           ) : (
             <View style={styles.selIcon} />
@@ -193,7 +193,7 @@ export default function TransferScreen() {
                   setPicking(null);
                 }}
               >
-                <AccountIcon type={a.type} size={20} />
+                <AccountIcon type={a.type} icon={a.icon} size={20} />
                 <Text numberOfLines={1} style={styles.optionText}>{a.name}</Text>
                 {a.id === id ? (
                   <Image

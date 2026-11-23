@@ -53,7 +53,8 @@ body {
     0 18px 48px rgba(16, 26, 23, 0.14);
 }
 
-@media (max-width: 430px) {
+/* Matches app/_layout.tsx: narrower windows (a phone, an iPhone Duo test viewport) use their full width. */
+@media (max-width: 700px) {
   html,
   body {
     background-color: #FFFFFF;

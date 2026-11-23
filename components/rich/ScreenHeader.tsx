@@ -62,7 +62,7 @@ export function ScreenHeader({
         >
           <Image
             source={require('../../assets/images/ui/nav_icon_back_black.png')}
-            style={{ width: 16, height: 16 }}
+            style={styles.backArt}
             accessible={false}
           />
         </Pressable>
@@ -114,10 +114,15 @@ const styles = StyleSheet.create({
   },
   // The original back chevron sits 16pt from the screen edge, not centred in the touch slot.
   backAction: { alignItems: 'flex-start' },
+  // The original's chevron and title sit a little below the bar's centre: measured 23.5pt (393pt
+  // captures) and 24.7pt (402pt) below the safe area against our 22pt. Drawn lower without moving
+  // the bar, so everything below it stays put.
+  backArt: { width: 16, height: 16, transform: [{ translateY: 2 }] },
   copy: {
     position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{ translateY: 1.5 }],
   },
   title: {
     ...RICH_TYPE.screenTitle,

@@ -8,6 +8,8 @@ export type Account = {
   id: string;
   name: string;
   type: AccountType;
+  /** The original account kind's artwork (`src/domain/accountKinds.ts`); null → drawn by type. */
+  icon?: string | null;
 };
 
 export type Category = {

@@ -200,6 +200,20 @@ transfer header/date pill/note row, and keypads. At 402pt the list's rule now sp
 same rule without a second capture. Browser check at 375, 393, 402 and 430pt: nothing clips or
 overflows; all flows pass.
 
+## Captures 14–18 (November 20, 2026)
+
+402pt captures of 本月结余, editing an expense, 添加资金账户, 更新账户余额 and 设置目标资产. Captures
+14, 16, 17 and 18 are Display P3 PNGs: their green reads #72DAB1 but is the app's #3FDEAE in sRGB,
+and greys are unchanged, so colours were compared after accounting for the profile. Measured from
+the safe area, ours vs the original: 本月结余 title 37.3 vs 37.0pt, amount digits 80.3 vs 80.3pt,
+year row text 205.0 vs 205.7pt, column titles exact, month rows within 1pt; 设置目标资产 identical to
+设置预算金额 plus 现有资产 18.3pt under the prompt; 更新账户余额 card top 61.0 vs 60.7pt, name row and
+rule exact, list header 246.3 vs 246.0pt. The nav bar's chevron and title sat lower in the original than
+in ours: 24.7pt below the safe area on the 402pt captures and 23.5pt on the 393pt ones, against
+our 22pt. `ScreenHeader` now draws them 2pt / 1.5pt lower without moving the bar (within about
+0.5pt at both widths), and the pages measured from the title (budget wizard, the green keypad
+pages) moved down with them: cards 177.0 vs 177.3pt, amount digits 274.0 vs 274.3pt.
+
 ## Trends and budget detail (November 19, 2026) — designed, not source-verified
 
 No capture exists for the original 趋势图 or a budget detail page; the bundle only has

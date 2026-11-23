@@ -7,10 +7,10 @@ import { getMeta, setMeta } from './meta';
 const LAST_USED_ACCOUNT_KEY = 'last_used_account_id';
 
 export async function listAccounts(db: AppDb): Promise<Account[]> {
-  const rows = await db.getAllAsync<{ id: string; name: string; type: AccountType }>(
-    'SELECT id, name, type FROM accounts ORDER BY name ASC'
+  const rows = await db.getAllAsync<{ id: string; name: string; type: AccountType; icon: string | null }>(
+    'SELECT id, name, type, icon FROM accounts ORDER BY name ASC'
   );
-  return rows.map((r) => ({ id: r.id, name: r.name, type: r.type }));
+  return rows.map((r) => ({ id: r.id, name: r.name, type: r.type, icon: r.icon }));
 }
 
 export type AccountWithBalance = Account & { balanceCents: number };
@@ -39,51 +39,79 @@ export async function listAccountsWithBalances(db: AppDb): Promise<AccountWithBa
     id: string;
     name: string;
     type: AccountType;
+    icon: string | null;
     balance_cents: number | null;
   }>(
-    `SELECT a.id, a.name, a.type,
+    `SELECT a.id, a.name, a.type, a.icon,
        COALESCE(SUM(${BALANCE_CASE_SQL}), 0) AS balance_cents
      FROM accounts a
      LEFT JOIN transactions t ON t.account_id = a.id
-     GROUP BY a.id, a.name, a.type
+     GROUP BY a.id, a.name, a.type, a.icon
      ORDER BY a.name ASC`
   );
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     type: r.type,
+    icon: r.icon,
     balanceCents: r.balance_cents ?? 0,
   }));
 }
 
 export async function createAccount(
   db: AppDb,
-  input: { name: string; type: AccountType }
+  input: { name: string; type: AccountType; icon?: string | null }
 ): Promise<Account> {
   const now = new Date().toISOString();
   const id = newId('acc');
+  const icon = input.icon ?? null;
   await db.runAsync(
     `
-    INSERT INTO accounts (id, name, type, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO accounts (id, name, type, icon, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
     `,
-    [id, input.name.trim(), input.type, now, now]
+    [id, input.name.trim(), input.type, icon, now, now]
   );
-  return { id, name: input.name.trim(), type: input.type };
+  return { id, name: input.name.trim(), type: input.type, icon };
+}
+
+/**
+ * A new account and, when `openingCents` isn't 0, its first 余额更新 dated `date`, written together
+ * so a failure leaves neither behind.
+ */
+export async function createAccountWithBalance(
+  db: AppDb,
+  input: { name: string; type: AccountType; icon?: string | null; openingCents: number; date: string }
+): Promise<Account> {
+  let account: Account | null = null;
+  await db.withTransactionAsync(async () => {
+    account = await createAccount(db, input);
+    if (input.openingCents !== 0) {
+      const now = new Date().toISOString();
+      await db.runAsync(
+        `INSERT INTO transactions (
+           id, type, amount_cents, date, account_id, category_id, subcategory_id, note, created_at, updated_at
+         ) VALUES (?, 'balance_adjustment', ?, ?, ?, NULL, NULL, NULL, ?, ?)`,
+        [newId('txn'), input.openingCents, input.date, account.id, now, now]
+      );
+    }
+  });
+  return account!;
 }
 
 export async function updateAccount(
   db: AppDb,
-  input: { id: string; name: string; type: AccountType }
+  input: { id: string; name: string; type: AccountType; icon?: string | null }
 ): Promise<void> {
   const now = new Date().toISOString();
+  // Leaving `icon` out keeps the account's artwork; null clears it (drawn by type again).
   await db.runAsync(
     `
     UPDATE accounts
-    SET name = ?, type = ?, updated_at = ?
+    SET name = ?, type = ?, icon = CASE WHEN ? THEN ? ELSE icon END, updated_at = ?
     WHERE id = ?
     `,
-    [input.name.trim(), input.type, now, input.id]
+    [input.name.trim(), input.type, input.icon !== undefined ? 1 : 0, input.icon ?? null, now, input.id]
   );
 }
 

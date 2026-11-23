@@ -55,6 +55,7 @@ On app startup:
 | id         | TEXT PK | UUID with `acc_` prefix                      |
 | name       | TEXT    | Required, unique                             |
 | type       | TEXT    | cash, bank, credit, stored_value, investment |
+| icon       | TEXT    | Original account kind artwork (vchat, alipay, zsyh, huabei …; `src/domain/accountKinds.ts`), NULL → drawn by type (migration v12) |
 | created_at | TEXT    | ISO timestamp                                |
 | updated_at | TEXT    | ISO timestamp                                |
 

@@ -87,12 +87,16 @@ the wrong parent category.
 | --- | --- |
 | `/(tabs)/index` | 首页 |
 | `/(tabs)/charts` | 预算/计划 |
-| `/transaction/new` | 记一笔 |
+| `/transaction/new` | 记一笔; with `?editId=` it reopens an expense or income filled in (编辑) |
 | `/transaction/[id]` | Transaction detail |
-| `/transaction/edit/[id]` | Polished transaction editor |
+| `/transaction/edit/[id]` | Balance-update editor (expenses and income edit in 记一笔) |
 | `/transaction/adjust` | 调整余额 |
 | `/transaction/transfer` | 账户转账 |
 | `/accounts` | 资产管理 |
+| `/accounts/[id]` | 更新账户余额: one account's balance, 更新余额, its records, 更多 (rename/type/delete) |
+| `/accounts/add` | 添加资金/信用/储值账户 (`?group=`): kind list, bank list for 银行卡 |
+| `/accounts/balance` | New account's balance or amount owed (step 2) |
+| `/accounts/goal` | 设置目标资产 |
 | `/categories` | Typed category/subcategory management |
 | `/categories/add` | Category/icon creator |
 | `/budget/envelope` | Create/edit budget |
@@ -102,6 +106,8 @@ the wrong parent category.
 | `/budget/plans` | 计划清单 |
 | `/budget/plan` | Create plan / plan detail |
 | `/budget/archived` | 已归档 budgets and plans |
+| `/budget/balance` | 本月结余: this month, 累计结余, every month by year |
+| `/budget/create`, `/budget/create-name`, `/budget/create-amount` | The three-step budget wizard |
 | `/trends` | 趋势图 |
 | `/import-export` | 数据管理 |
 | `/about`, `/privacy` | Product and privacy information |

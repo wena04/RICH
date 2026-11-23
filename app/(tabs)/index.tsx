@@ -9,7 +9,6 @@ import {
   Modal,
   Image,
   ActivityIndicator,
-  useWindowDimensions,
 } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { useFocusEffect } from "@react-navigation/native";
@@ -29,7 +28,7 @@ import {
   listTransactions,
   TransactionListItem,
 } from "@/src/db/repo/transactions";
-import { layoutScale } from "@/src/utils/layoutScale";
+import { useLayoutScale } from "@/components/rich/useScaledStyles";
 import { centsToYuan } from "@/src/utils/money";
 import { RichBrandName } from "@/components/rich";
 import { MonthPickerSheet } from "@/components/rich/MonthPickerSheet";
@@ -56,8 +55,7 @@ function fmt(year: number, month: number, day: number): string {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { width: windowWidth } = useWindowDimensions();
-  const k = layoutScale(windowWidth);
+  const k = useLayoutScale();
   const styles = useMemo(() => makeStyles(k), [k]);
   const today = new Date();
   // The month Home shows; the month pill opens a picker to change it.
