@@ -56,7 +56,8 @@
     },
     "plugins": [
       "expo-router",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-notifications"
     ],
     "web": {
       "favicon": "./assets/images/icon-rich.png"

@@ -247,7 +247,7 @@ export default function EditTransactionScreen() {
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.typeToggle}>
+        <View style={styles.typeToggle} role="tablist">
           {([
             ['expense', '支出'],
             ['income', '收入'],

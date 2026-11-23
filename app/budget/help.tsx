@@ -108,6 +108,8 @@ export default function BudgetHelpScreen() {
 
         <View
           style={styles.dots}
+          accessible
+          accessibilityRole="text"
           accessibilityLabel={`第 ${page + 1} 页，共 ${topic.pages.length} 页`}
         >
           {topic.pages.map((_, index) => (

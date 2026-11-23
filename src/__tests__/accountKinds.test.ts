@@ -15,6 +15,13 @@ describe('account kinds', () => {
     );
   });
 
+  it('starts the bank sheet in the original order', () => {
+    assert.deepEqual(
+      BANKS.slice(0, 7).map((k) => k.name),
+      ['中国银行', '建设银行', '工商银行', '招商银行', '交通银行', '浦发银行', '农业银行'],
+    );
+  });
+
   it('files every kind under the group it is added from', () => {
     for (const [group, kinds] of Object.entries(ACCOUNT_KINDS)) {
       for (const kind of kinds) assert.equal(ACCOUNT_GROUP[kind.type], group, kind.name);

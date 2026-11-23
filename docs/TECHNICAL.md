@@ -107,6 +107,14 @@ Invariants:
 - `budget_envelope_id` may only be set on `expense` rows (trigger); `updateTransaction` clears it when the type changes
 - `transfer_group_id` may only be set on `balance_adjustment` rows (trigger). A transfer is exactly one negative and one positive row in different accounts; `createTransfer` / `updateTransfer` / `deleteTransfer` (`src/db/repo/transactions.ts`) write both sides in one SQLite transaction. Migration v11 linked earlier transfers only when unambiguous (opposite amounts, same day and note, different accounts, written within two seconds, each row matching exactly one partner); anything else stays as separate adjustments.
 
+#### `app_meta`
+
+Key/value settings kept with the data (and in database backups): `asset_goal_cents` (目标资产),
+`profile_nickname` (the name on 我的; there is no sign-in), `reminder_time` (`HH:MM` while the
+daily 记账提醒 is on, `''` while off) and `reminder_time_last` (the time to offer when it's turned
+back on). The reminder itself is a local notification scheduled with `expo-notifications`
+(`src/platform/reminders.ts`); nothing is sent off the device, and the web preview can't schedule it.
+
 ### Budget envelopes and savings plans (migration v8)
 
 Reconstructed from the original Rich 1.1.0 backup schema (`budget`, `budget_log`, `deposit_plan`)

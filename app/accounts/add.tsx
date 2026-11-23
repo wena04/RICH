@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Image, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountIcon } from '@/components/rich/AccountIcon';
@@ -16,8 +16,9 @@ const SELECTED = require('../../assets/images/ui/btn_select.png');
 const UNSELECTED = require('../../assets/images/ui/btn_unselect.png');
 
 /**
- * The original 添加资金账户 / 信用账户 / 储值账户 page: pick the kind of account (银行卡 opens the bank
- * list), adjust its name in the field, then 下一步 to its balance.
+ * The original 添加资金账户 / 信用账户 / 储值账户 page: pick the kind of account (银行卡 opens a sheet of
+ * banks); its art fills the field and its name waits there as the placeholder, used unless the
+ * person types another; then 下一步 to its balance.
  */
 export default function AddAccountScreen() {
   const router = useRouter();
@@ -27,9 +28,11 @@ export default function AddAccountScreen() {
   const k = useLayoutScale() * (393 / 402);
   const [kind, setKind] = useState<AccountKind | null>(null);
   const [banks, setBanks] = useState(false);
+  // What the person typed; until then the kind's name is the grey placeholder and is used as is.
   const [name, setName] = useState('');
   const [hint, setHint] = useState<string | null>(null);
   const [existing, setExisting] = useState<string[]>([]);
+  const input = useRef<TextInput>(null);
 
   useEffect(() => {
     void getDb()
@@ -38,16 +41,23 @@ export default function AddAccountScreen() {
       .catch(() => undefined);
   }, []);
 
+  // Picking a kind puts the caret in the name field, as the original does.
+  useEffect(() => {
+    if (kind) input.current?.focus();
+  }, [kind]);
+
+  const suggested = kind ? defaultAccountName(kind.name, existing) : '';
+
   function choose(next: AccountKind) {
     setKind(next);
-    setName(defaultAccountName(next.name, existing));
+    setName('');
     setHint(null);
-    if (banks) setBanks(false);
+    setBanks(false);
   }
 
   function next() {
-    const trimmed = name.trim();
-    const message = !kind ? '请选择账户类型' : !trimmed ? '请输入账户名称' : existing.includes(trimmed) ? '已有同名账户，换个名字吧' : null;
+    const trimmed = name.trim() || suggested;
+    const message = !kind ? '请选择账户类型' : existing.includes(trimmed) ? '已有同名账户，换个名字吧' : null;
     if (message || !kind) {
       setHint(message);
       if (message) AccessibilityInfo.announceForAccessibility?.(message);
@@ -56,14 +66,13 @@ export default function AddAccountScreen() {
     router.push({ pathname: '/accounts/balance', params: { group, name: trimmed, type: kind.type, icon: kind.icon } });
   }
 
-  const rows = banks ? BANKS : ACCOUNT_KINDS[group];
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="dark-content" backgroundColor={PRIMARY_GREEN} />
       <ScreenHeader
-        title={banks ? '选择银行' : `添加${group}`}
+        title={`添加${group}`}
         titleStyle={styles.navTitle}
-        onBack={() => (banks ? setBanks(false) : router.back())}
+        onBack={() => router.back()}
         backgroundColor={PRIMARY_GREEN}
         actionWidth={64}
         right={
@@ -75,21 +84,26 @@ export default function AddAccountScreen() {
 
       <View style={styles.band}>
         <View style={styles.field}>
-          <View style={styles.disc}>{kind ? <AccountIcon type={kind.type} icon={kind.icon} size={22 * k} /> : null}</View>
+          {kind ? (
+            <AccountIcon type={kind.type} icon={kind.icon} size={32.7 * k} />
+          ) : (
+            <View style={styles.disc} />
+          )}
           {kind ? (
             <TextInput
+              ref={input}
               value={name}
               onChangeText={(value) => {
                 setName(value.slice(0, 30));
                 setHint(null);
               }}
-              placeholder="输入账户名称"
+              placeholder={suggested}
               placeholderTextColor="#C5C5C6"
               style={styles.input}
               maxLength={30}
-              returnKeyType="next"
-              onSubmitEditing={next}
+              returnKeyType="done"
               accessibilityLabel="账户名称"
+              accessibilityHint={`不填写则使用${suggested}`}
             />
           ) : (
             <Text style={styles.placeholder}>请选择账户类型</Text>
@@ -99,9 +113,9 @@ export default function AddAccountScreen() {
       </View>
 
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
-        <Text style={styles.section}>{banks ? '选择银行' : '选择账户类型'}</Text>
-        {rows.map((row) => {
-          const opensBanks = !banks && row.icon === 'yinhangka';
+        <Text style={styles.section}>选择账户类型</Text>
+        {ACCOUNT_KINDS[group].map((row) => {
+          const opensBanks = row.icon === 'yinhangka';
           const selected = opensBanks ? kind?.type === 'bank' : kind?.icon === row.icon;
           return (
             <Pressable
@@ -110,10 +124,11 @@ export default function AddAccountScreen() {
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
               accessibilityRole={opensBanks ? 'button' : 'radio'}
               accessibilityState={opensBanks ? undefined : { checked: selected }}
-              accessibilityLabel={opensBanks ? `${row.name}，选择银行` : row.name}
+              aria-checked={opensBanks ? undefined : selected}
+              accessibilityLabel={opensBanks ? (selected && kind ? `银行卡，已选${kind.name}` : '银行卡，选择银行') : row.name}
             >
               <AccountIcon type={row.type} icon={row.icon} size={20.6 * k} />
-              <Text style={styles.rowLabel}>{opensBanks && kind?.type === 'bank' ? `${row.name}（${kind.name}）` : row.name}</Text>
+              <Text style={styles.rowLabel}>{row.name}</Text>
               {opensBanks ? (
                 <View style={styles.chevronSlot}>
                   <RichChevron />
@@ -125,6 +140,29 @@ export default function AddAccountScreen() {
           );
         })}
       </ScrollView>
+
+      <Modal visible={banks} transparent animationType="slide" onRequestClose={() => setBanks(false)}>
+        <View style={styles.overlay}>
+          <Pressable style={styles.backdrop} onPress={() => setBanks(false)} accessibilityRole="button" accessibilityLabel="关闭" />
+          <View style={styles.sheet}>
+            <ScrollView showsVerticalScrollIndicator={false} accessibilityLabel="选择银行">
+              {BANKS.map((bank) => (
+                <Pressable
+                  key={bank.icon}
+                  onPress={() => choose(bank)}
+                  style={({ pressed }) => [styles.bankRow, pressed && styles.rowPressed]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: kind?.icon === bank.icon }}
+                  accessibilityLabel={bank.name}
+                >
+                  <AccountIcon type={bank.type} icon={bank.icon} size={20.6 * k} />
+                  <Text style={styles.bankLabel}>{bank.name}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -152,9 +190,15 @@ const baseStyles = StyleSheet.create({
   list: { flex: 1, backgroundColor: '#FFFFFF' },
   listContent: { paddingTop: 25, paddingBottom: 40 },
   section: { marginLeft: 21.3, marginBottom: 1.3, fontSize: 14.5, lineHeight: 18, color: '#777777' },
-  row: { height: 51.5, flexDirection: 'row', alignItems: 'center', paddingLeft: 20.7, paddingRight: 14.8 },
+  row: { height: 51.5, flexDirection: 'row', alignItems: 'center', paddingLeft: 20.7, paddingRight: 13.9 },
   rowPressed: { backgroundColor: '#F7F7F7' },
   rowLabel: { flex: 1, marginLeft: 10.4, fontSize: 15.2, color: '#333333' },
-  radio: { width: 28, height: 28 },
-  chevronSlot: { width: 28, alignItems: 'center', marginRight: 0 },
+  // btn_select's 16pt ring draws 17pt in the original.
+  radio: { width: 29.75, height: 29.75 },
+  chevronSlot: { width: 29.75, alignItems: 'center', marginRight: 0 },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  backdrop: { flex: 1 },
+  sheet: { height: 414.3, backgroundColor: '#FFFFFF' },
+  bankRow: { height: 61.7, flexDirection: 'row', alignItems: 'center', paddingLeft: 20.7, paddingRight: 14.8 },
+  bankLabel: { flex: 1, marginLeft: 10.4, fontSize: 14.6, color: '#000000' },
 });

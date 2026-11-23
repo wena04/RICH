@@ -39,17 +39,20 @@ export const ACCOUNT_KINDS: Record<AccountGroup, AccountKind[]> = {
   ],
 };
 
-/** Banks with original artwork (银行卡 opens this list). */
+/**
+ * Banks with original artwork, in the order of the original 银行卡 sheet (owner capture 19 shows the
+ * first seven; the rest are in our order).
+ */
 export const BANKS: AccountKind[] = [
-  { icon: 'gsyh', name: '工商银行', type: 'bank' },
-  { icon: 'jsyh', name: '建设银行', type: 'bank' },
-  { icon: 'nyyh', name: '农业银行', type: 'bank' },
   { icon: 'zgyh', name: '中国银行', type: 'bank' },
-  { icon: 'jtyh', name: '交通银行', type: 'bank' },
+  { icon: 'jsyh', name: '建设银行', type: 'bank' },
+  { icon: 'gsyh', name: '工商银行', type: 'bank' },
   { icon: 'zsyh', name: '招商银行', type: 'bank' },
+  { icon: 'jtyh', name: '交通银行', type: 'bank' },
+  { icon: 'pfyh', name: '浦发银行', type: 'bank' },
+  { icon: 'nyyh', name: '农业银行', type: 'bank' },
   { icon: 'ycyh', name: '邮储银行', type: 'bank' },
   { icon: 'msyh', name: '民生银行', type: 'bank' },
-  { icon: 'pfyh', name: '浦发银行', type: 'bank' },
   { icon: 'gfyh', name: '广发银行', type: 'bank' },
   { icon: 'gdyh', name: '光大银行', type: 'bank' },
   { icon: 'hxyh', name: '华夏银行', type: 'bank' },

@@ -264,7 +264,7 @@ export default function HomeScreen() {
           style={styles.avatar}
           onPress={() => router.push("/more")}
           accessibilityRole="button"
-          accessibilityLabel="更多设置"
+          accessibilityLabel="我的"
         >
           <Image
             source={require('../../assets/images/ui/header-profile.png')}

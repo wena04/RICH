@@ -41,7 +41,11 @@ function MenuItem({ icon, size, label, onPress }: MenuItemProps) {
   );
 }
 
-export default function MoreScreen() {
+/**
+ * 设置 (the gear on 我的): the record, account and category managers, data import/export, and the
+ * app's own pages. Not captured from the original, whose 设置 dealt with its sign-in.
+ */
+export default function SettingsScreen() {
   const styles = useScaledStyles(baseStyles);
   const router = useRouter();
 
@@ -49,28 +53,28 @@ export default function MoreScreen() {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor={PRIMARY_GREEN} />
       
-      <ScreenHeader title="我的" onBack={() => router.back()} backgroundColor={PRIMARY_GREEN} />
+      <ScreenHeader title="设置" onBack={() => router.back()} backgroundColor={PRIMARY_GREEN} />
 
       <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Settings Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>设置</Text>
+          <Text style={styles.sectionTitle}>管理</Text>
           
           <View style={styles.menuGroup}>
             <MenuItem
-              icon={require('../../assets/images/ui/icon_slices.png')}
+              icon={require('../assets/images/ui/icon_slices.png')}
               size={28}
               label="全部账单"
               onPress={() => router.push('/transactions')}
             />
             <MenuItem 
-              icon={require('../../assets/images/ui/icon_asset_management.png')}
+              icon={require('../assets/images/ui/icon_asset_management.png')}
               size={24}
               label="账户管理" 
               onPress={() => router.push('/accounts')} 
             />
             <MenuItem 
-              icon={require('../../assets/images/ui/icon_sort.png')}
+              icon={require('../assets/images/ui/icon_sort.png')}
               size={24}
               label="分类管理" 
               onPress={() => router.push('/categories')} 
@@ -85,7 +89,7 @@ export default function MoreScreen() {
           <View style={styles.menuGroup}>
             {/* One screen (数据管理) holds both export and import. */}
             <MenuItem
-              icon={require('../../assets/images/ui/icon_data_export.png')}
+              icon={require('../assets/images/ui/icon_data_export.png')}
               size={28}
               label="导入与导出"
               onPress={() => router.push('/import-export')}
@@ -99,13 +103,13 @@ export default function MoreScreen() {
           
           <View style={styles.menuGroup}>
             <MenuItem 
-              icon={require('../../assets/images/ui/icon_help_center.png')}
+              icon={require('../assets/images/ui/icon_help_center.png')}
               size={28}
               label="关于应用" 
               onPress={() => router.push('/about')}
             />
             <MenuItem 
-              icon={require('../../assets/images/ui/icon_agreement.png')}
+              icon={require('../assets/images/ui/icon_agreement.png')}
               size={24}
               label="隐私政策" 
               onPress={() => router.push('/privacy')}

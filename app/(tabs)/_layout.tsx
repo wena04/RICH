@@ -25,26 +25,52 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
         { height: TAB_BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom },
       ]}
     >
-      <Pressable
-        style={styles.tab}
-        onPress={() => navigation.navigate('index')}
-        accessibilityLabel="首页"
-        accessibilityRole="tab"
-        accessibilityState={{ selected: isHomeActive }}
-      >
-        <Image
-          source={
-            isHomeActive
-              ? require('../../assets/images/ui/tab-home-selected.png')
-              : require('../../assets/images/ui/tab-home.png')
-          }
-          resizeMode="contain"
-          style={styles.tabIcon}
-        />
-        <Text style={[styles.tabLabel, isHomeActive && styles.tabLabelActive]}>首页</Text>
-      </Pressable>
+      <View role="tablist" style={styles.tabList}>
+        <Pressable
+          style={styles.tab}
+          onPress={() => navigation.navigate('index')}
+          accessibilityLabel="首页"
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isHomeActive }}
+        >
+          <Image
+            source={
+              isHomeActive
+                ? require('../../assets/images/ui/tab-home-selected.png')
+                : require('../../assets/images/ui/tab-home.png')
+            }
+            resizeMode="contain"
+            style={styles.tabIcon}
+          />
+          <Text style={[styles.tabLabel, isHomeActive && styles.tabLabelActive]}>首页</Text>
+        </Pressable>
 
-      <View style={styles.fabContainer}>
+        {/* The + button is drawn over this gap, outside the tab list. */}
+        <View style={styles.fabContainer} />
+
+        <Pressable
+          style={styles.tab}
+          onPress={() => navigation.navigate('charts')}
+          accessibilityLabel="预算/计划"
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isChartsActive }}
+        >
+          <Image
+            source={
+              isChartsActive
+                ? require('../../assets/images/ui/tab-budget-selected.png')
+                : require('../../assets/images/ui/tab-budget.png')
+            }
+            resizeMode="contain"
+            style={styles.tabIcon}
+          />
+          <Text style={[styles.tabLabel, isChartsActive && styles.tabLabelActive]}>
+            预算/计划
+          </Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.fabOverlay} pointerEvents="box-none">
         <Pressable
           style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
           onPress={() => router.push('/transaction/new')}
@@ -58,27 +84,6 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
           />
         </Pressable>
       </View>
-
-      <Pressable
-        style={styles.tab}
-        onPress={() => navigation.navigate('charts')}
-        accessibilityLabel="预算/计划"
-        accessibilityRole="tab"
-        accessibilityState={{ selected: isChartsActive }}
-      >
-        <Image
-          source={
-            isChartsActive
-              ? require('../../assets/images/ui/tab-budget-selected.png')
-              : require('../../assets/images/ui/tab-budget.png')
-          }
-          resizeMode="contain"
-          style={styles.tabIcon}
-        />
-        <Text style={[styles.tabLabel, isChartsActive && styles.tabLabelActive]}>
-          预算/计划
-        </Text>
-      </Pressable>
     </View>
   );
 }
@@ -124,12 +129,6 @@ export default function TabLayout() {
           href: null,
         }}
       />
-      <Tabs.Screen
-        name="more"
-        options={{
-          href: null,
-        }}
-      />
     </Tabs>
   );
 }
@@ -156,10 +155,9 @@ const styles = StyleSheet.create({
     color: '#000000',
     fontWeight: '600',
   },
-  fabContainer: {
-    flex: 1,
-    alignItems: 'center',
-  },
+  tabList: { flex: 1, flexDirection: 'row' },
+  fabContainer: { flex: 1 },
+  fabOverlay: { position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' },
   fab: {
     width: 60,
     height: 60,

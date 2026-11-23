@@ -328,3 +328,9 @@ export async function listRecordMonths(db: AppDb): Promise<string[]> {
   );
   return rows.map((r) => r.ym);
 }
+
+/** The date of the earliest record, or `null` before the first one. */
+export async function getFirstRecordDate(db: AppDb): Promise<string | null> {
+  const row = await db.getFirstAsync<{ first: string | null }>('SELECT MIN(date) AS first FROM transactions');
+  return row?.first ?? null;
+}

@@ -380,7 +380,7 @@ export default function NewTransactionScreen() {
         </Pressable>
 
         {/* Type toggle */}
-        <View style={styles.typeToggle}>
+        <View style={styles.typeToggle} role="tablist">
           <Pressable
             style={[
               styles.typeButton,
@@ -511,6 +511,7 @@ export default function NewTransactionScreen() {
                         }}
                         accessibilityRole="button"
                         accessibilityLabel={`${cat.name}${catsWithSubs.has(cat.id) ? '，有子分类' : ''}`}
+                        accessibilityHint={catsWithSubs.has(cat.id) ? '选中后再次轻点可展开子分类' : undefined}
                         accessibilityState={{ selected: selectedCategoryId === cat.id }}
                       >
                         <View
@@ -530,10 +531,10 @@ export default function NewTransactionScreen() {
                           ) : null}
                           {catsWithSubs.has(cat.id) && (
                             <Pressable
-                              accessibilityRole="button"
-                              accessibilityLabel={`展开${cat.name}子分类`}
-                              accessibilityHint="在当前分类行下方显示可选的子分类"
-                              accessibilityState={{ expanded: expandedCategoryId === cat.id }}
+                              accessible={false}
+                              focusable={false}
+                              importantForAccessibility="no-hide-descendants"
+                              accessibilityElementsHidden
                               hitSlop={10}
                               onPress={(event) => {
                                 event.stopPropagation();

@@ -270,27 +270,30 @@ export default function TransactionDetailScreen() {
 
             <View style={styles.cardDivider} />
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`所属预算，${budgetLabel}`}
-              accessibilityHint={canAssignBudget ? '选择这笔支出归入的预算' : undefined}
-              accessibilityState={{ disabled: !canAssignBudget }}
-              style={({ pressed }) => [styles.planRow, pressed && styles.controlPressed]}
-              disabled={!canAssignBudget}
-              onPress={() => setShowBudgetPicker(true)}
-            >
-              <Text style={styles.planLabel}>所属预算/计划</Text>
-              <Text
-                numberOfLines={1}
-                style={[styles.planValue, budgetEnvelopeId && styles.planValueAssigned]}
+            {/* 收入编辑 has no 所属预算/计划 row; the card ends at the rule (owner capture 21). */}
+            {type === 'income' ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`所属预算，${budgetLabel}`}
+                accessibilityHint={canAssignBudget ? '选择这笔支出归入的预算' : undefined}
+                accessibilityState={{ disabled: !canAssignBudget }}
+                style={({ pressed }) => [styles.planRow, pressed && styles.controlPressed]}
+                disabled={!canAssignBudget}
+                onPress={() => setShowBudgetPicker(true)}
               >
-                {/* The original leaves the value blank until an expense is assigned. */}
-                {budgetEnvelopeId || !canAssignBudget ? budgetLabel : ''}
-              </Text>
-              {canAssignBudget ? (
-                <Image source={CHEVRON} style={styles.chevron} accessible={false} />
-              ) : null}
-            </Pressable>
+                <Text style={styles.planLabel}>所属预算/计划</Text>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.planValue, budgetEnvelopeId && styles.planValueAssigned]}
+                >
+                  {/* The original leaves the value blank until an expense is assigned. */}
+                  {budgetEnvelopeId || !canAssignBudget ? budgetLabel : ''}
+                </Text>
+                {canAssignBudget ? (
+                  <Image source={CHEVRON} style={styles.chevron} accessible={false} />
+                ) : null}
+              </Pressable>
+            )}
           </View>
 
           <View style={styles.contentSpacer} />

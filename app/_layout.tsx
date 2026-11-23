@@ -1,18 +1,21 @@
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, router, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { StartupError } from '@/components/rich/StartupError';
 import { CARD_BACKGROUND } from '@/constants/Colors';
 import { initDb } from '@/src/db';
+import { installReminderHandling, syncDailyReminder, useReminderTaps } from '@/src/platform/reminders';
 import { installWebAlert } from '@/src/platform/webAlert';
 
 // Browser preview only: give Alert.alert real dialogs (React Native Web leaves it empty).
 installWebAlert();
+// 记账提醒: show it as a banner while the app is open, too.
+installReminderHandling();
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -46,6 +49,8 @@ export default function RootLayout() {
     initDb()
       .then(() => {
         if (!cancelled) setDbState('ready');
+        // Re-schedule (or clear) the daily reminder if a restore or reinstall left it out of step.
+        syncDailyReminder().catch((e) => console.error('Reminder sync failed:', e));
       })
       .catch((e) => {
         console.error('Database startup failed:', e);
@@ -95,6 +100,10 @@ function RootLayoutNav() {
   // an iPhone Duo-sized test viewport) use their full width as the device would.
   const { width } = useWindowDimensions();
   const desktopPreview = Platform.OS === 'web' && width > 700;
+  // Tapping the 记账提醒 opens 记一笔, once the navigator can take it.
+  const navReady = !!useRootNavigationState()?.key;
+  const openComposer = useCallback(() => router.push('/transaction/new'), []);
+  useReminderTaps(openComposer, navReady);
   return (
     <GestureHandlerRootView style={styles.previewShell}>
       <View style={[styles.appFrame, desktopPreview && styles.appFrameDesktop]}>
@@ -109,6 +118,9 @@ function RootLayoutNav() {
             <Stack.Screen name="accounts/balance" options={{ headerShown: false }} />
             <Stack.Screen name="import-export" options={{ headerShown: false }} />
             <Stack.Screen name="about" options={{ headerShown: false }} />
+            <Stack.Screen name="more" options={{ headerShown: false }} />
+            <Stack.Screen name="settings" options={{ headerShown: false }} />
+            <Stack.Screen name="reminder" options={{ headerShown: false }} />
             <Stack.Screen name="privacy" options={{ headerShown: false }} />
             <Stack.Screen name="transaction/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="transaction/edit/[id]" options={{ headerShown: false }} />

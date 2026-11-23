@@ -133,6 +133,9 @@ export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plo
             valueOf(data[selectedIndex >= 0 ? selectedIndex : count - 1], kind),
           )} 元`,
         }}
+        aria-valuenow={(selectedIndex >= 0 ? selectedIndex : count - 1) + 1}
+        aria-valuemin={1}
+        aria-valuemax={count}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) => step(event.nativeEvent.actionName === 'increment' ? 1 : -1)}
       >

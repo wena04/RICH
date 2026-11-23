@@ -111,14 +111,16 @@ the wrong parent category.
 | `/trends` | 趋势图 |
 | `/import-export` | 数据管理 |
 | `/about`, `/privacy` | Product and privacy information |
-| `/(tabs)/more` | 我的, reached from Home |
+| `/more` | 我的, reached from Home's avatar (profile card, 计划/预算 rows, 常用功能) |
+| `/settings` | 设置 (the gear on 我的): record, account and category managers, import/export, about |
+| `/reminder` | 设置记账提醒: one daily local notification |
 
 `/(tabs)/transactions` is intentionally hidden from the two-tab bar but is reachable through
-**我的 → 全部账单**. It provides the complete dated ledger and links into transaction details.
+**我的 → 设置 → 全部账单**. It provides the complete dated ledger and links into transaction details.
 
 ## Current limitations
 
-- No automatic cloud sync, recurring entries, reminders, receipt attachments, search, authentication,
+- No automatic cloud sync, recurring entries, receipt attachments, search, authentication,
   or multi-currency conversion.
 - The native SQLite app targets iOS/Android; `mockups.html` is the browser preview.
 - Automated logic/build checks pass, but final visual acceptance still requires an on-device route

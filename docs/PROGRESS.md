@@ -333,6 +333,64 @@ overflowed it (the budget wizard's 下一步 would have covered the cards).
   pass. Not verified: the real device, including how iOS presents a portrait-only app when the
   open Duo is held sideways.
 
+## Accessibility audit — November 23, 2026
+
+axe-core over 25 screens of the web export (seeded with a record, a budget and an account).
+Fixed:
+- The tab bar and the 支出/收入 (and 编辑 type) toggles are tab lists, so VoiceOver announces
+  "tab, 1 of 2". The + button now sits over the tab bar instead of inside the list; it looks the
+  same pixel for pixel.
+- The composer's … badge duplicated the category tile's own action as a second button nested in
+  it. It's now hidden from assistive tech, and the tile's hint says a second tap opens the
+  subcategories.
+- Budget progress bars have a name (已用) and value.
+- The 添加账户 radios report checked/unchecked.
+- The 趋势图 month slider reports its position.
+
+Left as is:
+- **Colour contrast:** the original's greys (#777777, #AFAFAF) and green income amounts on white
+  are below WCAG AA. Kept for fidelity; worth revisiting if the app is published under its own
+  name.
+- **"Visible text isn't part of the accessible name"** (e.g. a record row read as "餐饮，餐饮，
+  支出 25.00 元"): the labels are fuller than the text, which suits VoiceOver.
+- **Help pager dots:** web-only warnings.
+
+## Owner captures 19–22: 我的, bank sheet, 收入编辑 — November 23, 2026
+
+Six new 402pt captures (kept off-repo as 16b, 18b, 19–22; 16b and 18b are sRGB repeats of 16 and 18).
+- **我的** (capture 22) rebuilt as a stack page without the tab bar: the white profile card on green
+  (avatar, nickname, 您已在Rich记账N天 counted from the first record, gear → 设置), 计划 (plans in
+  progress; 已有N个计划完成储蓄) and 预算 (budgets in use; 本月未超支率 in green) rows, and the
+  常用功能 grid — 资产里程碑 → 设置目标资产, 设置记账提醒, 导出数据, 帮助中心 → 关于应用, 隐私协议.
+  Text, icons and rules are within ~1pt of the capture. The original's quirk of drawing tool icons
+  25pt tall and 1.042× their canvas wide (so ⓘ is slightly oval) is kept.
+  - No sign-in, so the name is a device-local nickname set from the card; the avatar is a plain
+    placeholder (the capture showed WeChat's "暂时无法查看" image).
+  - **Left out:** the 成为Rich会员 band — a paid membership the app doesn't have.
+  - The old menu (全部账单, 账户管理, 分类管理, 导入与导出, 关于应用, 隐私政策) moved behind the gear
+    as 设置 (not captured).
+- **设置记账提醒** (not captured): one daily local notification at a chosen time (wheels like
+  选择时间), using `expo-notifications` (config plugin in `app.json`).
+  - Permission is asked when the reminder is turned on. If notifications are off in the phone's
+    设置, the page says so with 去设置, and checks again when the app comes back.
+  - Tapping the reminder, even from a cold start, opens 记一笔. It also shows as a banner while
+    the app is open.
+  - Every launch and every backup restore bring the system schedule in line with the saved setting
+    (`reminderSyncAction`, unit-tested).
+  - The web preview says it can't notify. The iOS bundle builds. **Not verified on a device.**
+- **添加资金账户** (captures 19, 20): 银行卡 opens a bottom sheet (414.3pt, 40% dim, square, 61.7pt
+  rows, 14.6pt black names) with the banks in the original order (中国、建设、工商、招商、交通、浦发、
+  农业; the rest unseen). Picking a kind fills the disc with its art, leaves the field empty with the
+  kind's name as grey placeholder, and focuses it; 下一步 uses the placeholder unless a name was
+  typed. The return key is 完成 (done).
+- **收入编辑** (capture 21): no 所属预算/计划 row; the card ends at the rule, as in the original.
+- Home's avatar is announced as 我的.
+
+Verified: 126 unit tests; all 116 flow steps pass at 393/402 and on the SE. On the folded Duo the
+walkthrough, homemonth, budget wizard, mineflow and addaccountflow pass (53 steps). The new
+`mineflow` covers 我的, the nickname, 设置, 提醒, 资产里程碑, the bank sheet, placeholder names and
+收入编辑. axe finds only the colour-contrast issues kept for fidelity.
+
 ## Future idea needing user research: a personal AI assistant for logging
 
 Idea (owner, November 19, 2026): let people pick an AI assistant of their choice and connect phone
@@ -434,7 +492,7 @@ chooses the category and taps 确定.
   encrypted.
 - The local web export is a convenient inspection surface; final iOS and Android safe-area,
   status-bar, keyboard, launcher-icon, and SQLite behavior require native-device verification.
-- No cloud sync, recurring entries, reminders, receipt attachments, search, authentication, or
+- No cloud sync, recurring entries, receipt attachments, search, authentication, or
   multi-currency conversion is currently implemented in the replica.
 - CSV v1 does not carry budget assignments; CSV v2 carries assignments and transfer links but not
   savings plans. The full database backup carries everything.

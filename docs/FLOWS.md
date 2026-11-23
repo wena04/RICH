@@ -222,16 +222,17 @@ Reached from 更新余额 on an account's page. Opens showing the current balanc
 | **+ 添加自定义** (bottom) | Opens `/categories/add`, with expense/income/both type and the full source-controlled icon catalog. |
 | Edit modals delete | Guarded by `canDelete…` then confirm. Real. |
 
-### 我的 (More) — `app/(tabs)/more.tsx`
-Reached via the home avatar. Not a visible tab.
-| Menu item | Trigger → Result |
+### 我的 — `app/more.tsx`
+Reached via the home avatar (a stack page with a back button, no tab bar), laid out from owner capture 22.
+| Element | Trigger → Result |
 |---|---|
-| 账户管理 | `router.push('/accounts')`. |
-| 分类管理 | `router.push('/categories')`. |
-| 导出数据 | `router.push('/import-export')`. |
-| 导入数据 | `router.push('/import-export')` (same screen). |
-| 关于应用 | `router.push('/about')`. |
-| 隐私政策 | `router.push('/privacy')`. |
+| Profile card | Nickname (`app_meta.profile_nickname`, set in a sheet; 点击设置昵称 until then) and 您已在Rich记账N天 (days since the first record, counting that day). The original's 成为Rich会员 band is left out (no paid tier). |
+| Gear | `router.push('/settings')` → 设置: 全部账单, 账户管理, 分类管理, 导入与导出, 关于应用, 隐私政策. |
+| 计划 row | Plans in progress; 已有N个计划完成储蓄. → `/budget/plans`. |
+| 预算 row | Budgets in use; 本月未超支率 (share not overspent this month). → the 预算/计划 tab. |
+| 资产里程碑 | `/accounts/goal` (设置目标资产). |
+| 设置记账提醒 | `/reminder`: a daily local notification at a chosen time (`app_meta.reminder_time`). Tapping it opens 记一笔; blocked notifications show 去设置; the web preview explains it can't notify. |
+| 导出数据 / 帮助中心 / 隐私协议 | `/import-export`, `/about`, `/privacy`. |
 
 ### 数据管理 (Import/Export) — `app/import-export.tsx`
 Styled Chinese-first data management screen. It supports CSV v1 import/export, CSV v2 export,
@@ -267,7 +268,7 @@ destructive confirmation.
                     │ date ▼ ─► DatePickerModal
                     └ 添加子类 ─► categories/add?parentId (name + icon)
 
-  (tabs)/more (我的)
+  more (我的) ─► settings (设置), reminder (设置记账提醒)
      ├ 全部账单 ─► (tabs)/transactions ── rows ─► transaction/[id]
      ├ 账户管理 ─► accounts
      ├ 分类管理 ─► categories ── + 添加自定义 ─► categories/add (type + icon)

@@ -25,6 +25,7 @@ import { exportCsvV2 } from '@/src/features/importExport/csvV2';
 import { exportDatabaseToFile, importDatabaseFromFileUri } from '@/src/features/importExport/dbFile';
 import { RichChevron } from '@/components/rich/RichChevron';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
+import { syncDailyReminder } from '@/src/platform/reminders';
 
 export default function ImportExportScreen() {
   const styles = useScaledStyles(baseStyles);
@@ -157,6 +158,8 @@ export default function ImportExportScreen() {
             try {
               await importDatabaseFromFileUri(file.uri);
               await refreshAccounts();
+              // The backup carries its own 记账提醒 setting; make the phone's schedule match it.
+              await syncDailyReminder().catch((error) => console.error('Reminder sync failed:', error));
               Alert.alert('恢复完成', '数据库已恢复。若页面数据未立即刷新，请完全关闭后重新打开应用。');
             } catch (e) {
               Alert.alert('恢复失败', e instanceof Error ? e.message : '未知错误');
