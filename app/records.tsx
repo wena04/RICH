@@ -3,7 +3,9 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useCurrency } from '@/components/currency/CurrencyContext';
 import { LedgerDays, groupLedgerByDay } from '@/components/rich/LedgerList';
+import { type CurrencyCode, currencySymbol, isCurrency } from '@/src/domain/currency';
 import { ScreenHeader } from '@/components/rich/ScreenHeader';
 import { CARD_BACKGROUND, PRIMARY_GREEN, TEXT_PRIMARY, TEXT_SECONDARY } from '@/constants/Colors';
 import { getDb } from '@/src/db/db';
@@ -21,6 +23,8 @@ export type RecordsParams = {
   categoryId?: string;
   subcategoryId?: string;
   envelopeId?: string;
+  /** Totals in this currency (a budget's own); the 统计货币 when left out. */
+  currency?: string;
 };
 
 function toFilter(params: RecordsParams): TransactionFilter {
@@ -70,8 +74,11 @@ export default function RecordsScreen() {
     }, [refresh]),
   );
 
-  const days = useMemo(() => groupLedgerByDay(records ?? []), [records]);
-  const total = useMemo(() => (records ?? []).reduce((sum, r) => sum + r.amountCents, 0), [records]);
+  const { convert, display } = useCurrency();
+  const totalCurrency = isCurrency(params.currency) ? params.currency : display;
+  const inTotal = useCallback((cents: number, from: CurrencyCode) => convert(cents, from, totalCurrency), [convert, totalCurrency]);
+  const days = useMemo(() => groupLedgerByDay(records ?? [], { toDisplay: inTotal }), [records, inTotal]);
+  const total = useMemo(() => (records ?? []).reduce((sum, r) => sum + inTotal(r.amountCents, r.account.currency), 0), [records, inTotal]);
   const kindLabel = filter.type === 'income' ? '收入' : '支出';
 
   return (
@@ -103,11 +110,11 @@ export default function RecordsScreen() {
               </Text>
               {filter.type ? (
                 <Text style={styles.summaryTotal}>
-                  {kindLabel} ¥{centsToYuan(total)}
+                  {kindLabel} {currencySymbol(totalCurrency)}{centsToYuan(total)}
                 </Text>
               ) : null}
             </View>
-            <LedgerDays days={days} onOpen={(t) => router.push(`/transaction/${t.id}`)} />
+            <LedgerDays days={days} currency={totalCurrency} onOpen={(t) => router.push(`/transaction/${t.id}`)} />
           </>
         )}
       </ScrollView>

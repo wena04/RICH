@@ -34,6 +34,8 @@ import {
   setEnvelopeArchived,
   updateEnvelope,
 } from '@/src/db/repo/envelopes';
+import { useCurrency } from '@/components/currency/CurrencyContext';
+import { currencySymbol } from '@/src/domain/currency';
 import type { BudgetEnvelope, BudgetEnvelopeKind } from '@/src/domain/types';
 import {
   amountLabel,
@@ -95,6 +97,8 @@ function BudgetEnvelopeScreen() {
     isEdit ? 'loading' : 'ready',
   );
   const [existing, setExisting] = useState<BudgetEnvelope | null>(null);
+  // A budget keeps the currency it was made in.
+  const { displaySymbol } = useCurrency();
   const [originalAmountCents, setOriginalAmountCents] = useState<number | null>(null);
   const [kind, setKind] = useState<BudgetEnvelopeKind>('monthly');
   const [icon, setIcon] = useState<string>(DEFAULT_BUDGET_EMOJI);
@@ -322,7 +326,7 @@ function BudgetEnvelopeScreen() {
             <View style={styles.amountBlock}>
               <Text style={styles.fieldLabel}>{amountLabel(kind)}</Text>
               <View style={styles.amountLine}>
-                <Text style={styles.amountCurrency}>¥</Text>
+                <Text style={styles.amountCurrency}>{existing ? currencySymbol(existing.currency) : displaySymbol}</Text>
                 <TextInput
                   style={styles.amountInput}
                   value={amountText}

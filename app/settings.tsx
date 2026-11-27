@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { type ReactNode, isValidElement, useEffect, useState } from 'react';
 import {
   Image,
   type ImageSourcePropType,
@@ -6,6 +7,7 @@ import {
   Pressable,
   StatusBar,
   ScrollView,
+  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,10 +15,16 @@ import { RichBrandName, ScreenHeader } from '@/components/rich';
 import { Text, View } from '@/components/Themed';
 import { PRIMARY_GREEN, TEXT_PRIMARY, TEXT_SECONDARY } from '@/constants/Colors';
 import { RichChevron } from '@/components/rich/RichChevron';
+import { RepeatGlyph } from '@/components/rich/RepeatGlyph';
+import { LockGlyph } from '@/components/security/LockGlyph';
+import { getDb } from '@/src/db/db';
+import { getMeta, setMeta } from '@/src/db/repo/meta';
+import { BUDGET_ALERTS_KEY } from '@/src/features/budgets/alerts';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
 
 interface MenuItemProps {
-  icon: ImageSourcePropType;
+  /** Original artwork, or a drawn glyph for a tool the original didn't have. */
+  icon: ImageSourcePropType | ReactNode;
   /** The artwork's own size in points (its 3x PNG width ÷ 3), so every glyph keeps its drawn scale. */
   size: 24 | 28;
   label: string;
@@ -33,7 +41,7 @@ function MenuItem({ icon, size, label, onPress }: MenuItemProps) {
       onPress={onPress}
     >
       <View style={styles.menuIconSlot}>
-        <Image source={icon} style={{ width: size, height: size }} accessible={false} />
+        {isValidElement(icon) ? icon : <Image source={icon as ImageSourcePropType} style={{ width: size, height: size }} accessible={false} />}
       </View>
       <Text style={styles.menuLabel}>{label}</Text>
       <RichChevron tone="muted" />
@@ -48,6 +56,22 @@ function MenuItem({ icon, size, label, onPress }: MenuItemProps) {
 export default function SettingsScreen() {
   const styles = useScaledStyles(baseStyles);
   const router = useRouter();
+  // 预算提醒: on unless turned off.
+  const [budgetAlerts, setBudgetAlerts] = useState(true);
+  useEffect(() => {
+    void getDb()
+      .then((db) => getMeta(db, BUDGET_ALERTS_KEY))
+      .then((value) => setBudgetAlerts(value !== '0'))
+      .catch(() => undefined);
+  }, []);
+  async function toggleBudgetAlerts(next: boolean) {
+    setBudgetAlerts(next);
+    try {
+      await setMeta(await getDb(), BUDGET_ALERTS_KEY, next ? '1' : '0');
+    } catch {
+      setBudgetAlerts(!next);
+    }
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -78,6 +102,52 @@ export default function SettingsScreen() {
               size={24}
               label="分类管理" 
               onPress={() => router.push('/categories')} 
+            />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>记账</Text>
+          <View style={styles.menuGroup}>
+            <MenuItem
+              icon={<RepeatGlyph size={24} />}
+              size={24}
+              label="周期记账"
+              onPress={() => router.push('/recurring')}
+            />
+            <View style={styles.menuItem}>
+              <View style={styles.menuIconSlot}>
+                <Image source={require('../assets/images/ui/icon_mine_money.png')} style={{ width: 28, height: 28 }} accessible={false} />
+              </View>
+              <View style={styles.switchCopy}>
+                <Text style={styles.switchLabel}>预算提醒</Text>
+                <Text style={styles.switchHint}>支出让预算用到 80% 或超支时提醒</Text>
+              </View>
+              <Switch
+                value={budgetAlerts}
+                onValueChange={(value) => void toggleBudgetAlerts(value)}
+                trackColor={{ false: '#E5E5EA', true: PRIMARY_GREEN }}
+                accessibilityLabel="预算提醒"
+              />
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>安全</Text>
+          <View style={styles.menuGroup}>
+            <MenuItem icon={<LockGlyph size={24} />} size={24} label="解锁保护" onPress={() => router.push('/security')} />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>货币</Text>
+          <View style={styles.menuGroup}>
+            <MenuItem
+              icon={require('../assets/images/ui/icon_change_money.png')}
+              size={28}
+              label="货币与汇率"
+              onPress={() => router.push('/currency')}
             />
           </View>
         </View>
@@ -179,6 +249,9 @@ const baseStyles = StyleSheet.create({
     fontSize: 16,
     color: TEXT_PRIMARY,
   },
+  switchCopy: { flex: 1, backgroundColor: 'transparent' },
+  switchLabel: { fontSize: 16, color: TEXT_PRIMARY },
+  switchHint: { marginTop: 2, fontSize: 12, color: TEXT_SECONDARY },
   appInfo: {
     alignItems: 'center',
     paddingVertical: 32,

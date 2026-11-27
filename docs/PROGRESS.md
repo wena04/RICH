@@ -2,12 +2,47 @@
 
 Living implementation, source-parity, and verification status for Rich记账.
 
-**Last updated:** November 19, 2026
+**Last updated:** November 26, 2026
 
-**Phase:** original Rich 1.1.0 budget/plan model complete; native-device QA and release prep next
+**Phase:** original-app parity largely done; building the owner's feature list (`docs/FEATURE_MENU.md`)
+ahead of a rename and rebrand; on-device QA next
 
-**Latest pushed checkpoint:** `7527f0e` — icon separation, Android readiness, storage tests; trends/budget
-breakdowns, linked transfers, and CSV v2 columns are local after it
+**Latest pushed checkpoint:** the November 26 commit after `79fd14f` (currencies, US accounts, search,
+周期记账, 解锁保护, 预算提醒, 年度账单, online rates)
+
+## Where things stand — November 26, 2026
+
+Done since `79fd14f` (each has its own section below):
+- **US accounts and currencies:**
+  - US banks, cards and payment apps.
+  - Each account in its own currency, with totals in a chosen 统计货币.
+  - Two-sided transfers between currencies.
+  - Daily European Central Bank rates via Frankfurter: the only network request, approved by the
+    owner.
+  - $ € £ drawn in the original rounded numeral font.
+- **Features from the menu:**
+  - 1 搜索记录, 2 周期记账, 3 解锁保护 (Face ID), 4 预算提醒, 9 年度账单.
+  - Each was independently code-reviewed, and the findings were fixed.
+- **Decisions:**
+  - The 成为Rich会员 band stays out; the app will be renamed and rebranded after the build-out.
+  - The font re-subset and online rates were OK'd.
+- **Verification (web preview):** 170 unit tests and 255 flow steps pass at 393/402pt, the SE and
+  the folded Duo. The iOS bundle builds. Test tooling now lives in `~/rich-verify` (off-repo; macOS
+  had deleted the copy in /tmp).
+
+Not yet verified on a phone: 解锁保护, 设置记账提醒 notifications, 周期记账 on coming back to the
+foreground, and the live rates fetch on iOS. A first Expo Go attempt (`expo start --lan`, home Wi-Fi,
+owner-approved) didn't connect. The Mac side checked out (firewall off, manifest served for SDK 54),
+so the next try should check iPhone › Privacy & Security › Local Network › Expo Go, the same Wi-Fi
+(192.168.68.x), and no VPN. The owner is testing in the browser preview first.
+
+Next:
+- On-device QA.
+- More owner captures (更新余额's target, the account 更多 menu, editing a 余额更新 record, 趋势图,
+  the original 设置记账提醒 and 设置).
+- The remaining feature-menu items (5 credit card due dates, 6 statement import, 7 receipt photos,
+  8 tags, 10 IOUs, 11 分期, and the large ones).
+- A code review of 年度账单 and the online rates.
 
 ## Current objective
 
@@ -391,6 +426,195 @@ walkthrough, homemonth, budget wizard, mineflow and addaccountflow pass (53 step
 `mineflow` covers 我的, the nickname, 设置, 提醒, 资产里程碑, the bank sheet, placeholder names and
 收入编辑. axe finds only the colour-contrast issues kept for fidelity.
 
+## US accounts and currencies — November 23, 2026
+
+Asked for by the owner: US banks and payment apps, and each account in its own currency, converted
+into one total in a currency they choose.
+- **Accounts:**
+  - Each account has a currency (人民币, 美元, 港币, 欧元, 英镑, 加元). A new account takes its kind's
+    (US kinds are 美元; Chinese banks and apps 人民币; 现金 and 其他 follow the 统计货币).
+  - The 设置账户余额 step has a 币种 chip; 更多 › 编辑账户 can relabel it (amounts aren't converted).
+- **US kinds:**
+  - The add pages list them below the original kinds under 美国账户 · 美元: 美国银行卡 (Chase, Bank
+    of America, Wells Fargo, Citi, Capital One, U.S. Bank, PNC, TD, Discover, Ally, SoFi, Chime),
+    Venmo, PayPal, Cash App, Apple Cash and 美元现金.
+  - 信用: 美国信用卡 (Chase, Amex, Capital One, Citi, Discover, BoA, Wells Fargo, Apple Card),
+    Affirm and Klarna.
+  - 储值: 礼品卡, Robinhood, Fidelity and Charles Schwab.
+  - Drawn as lettered discs in brand colours, not the brands' logos.
+- **统计货币 and rates** (设置 › 货币与汇率):
+  - Totals across accounts are shown in the 统计货币: Home's month and day totals, 全部账单,
+    资产管理, 结余 and 本月结余, 趋势图, the 计划清单 total and 现有资产.
+  - Rates were typed in as 人民币 per 100 units, seeded with rough November 2026 rates. Since
+    November 26 they're fetched daily too (see "Online exchange rates" below).
+  - A record is shown bare in the 统计货币 and with its symbol otherwise (−$10.00).
+- **Budgets, plans and the goal:**
+  - Each budget (and its plans) stays in the currency it was made in, so switching the 统计货币
+    rewrites nothing; its spend converts from each expense's account.
+  - 目标资产 is saved in the 统计货币 and converted for its progress.
+- **Transfers between currencies:**
+  - 到账金额 shows the amount estimated from the rate. Tap it to type what actually arrived.
+  - Each side is stored in its own account's currency.
+- **Data and display:**
+  - Migration v13: `accounts.currency`, `budget_envelopes.currency`, `currency_rates`, and the
+    `transactions_converted` view.
+  - CSV v2 gains a `currency` column.
+  - Old backups migrate on restore.
+  - $ € £ HK$ C$ inside the rounded numerals are drawn in bold system type. RichRounded only has
+    ¥; re-subsetting the original font to add them was not done (blocked; needs the owner's OK to
+    process the reference bundle's font).
+
+- **Review fixes** (independent code review of this batch):
+  - Editing a transfer between currencies keeps what arrived, so it's never re-estimated at
+    today's rate. Within one currency, a pair whose sides differ is no longer treated as a
+    transfer.
+  - SQL and on-screen totals round each record the same way (`sumCents` / `convertCents`), so
+    they agree to the cent. The conversion SQL lives in shared helpers.
+  - The 币种 chip is reachable by VoiceOver.
+  - Ledger rows drop the symbol only when they match the list's own currency.
+  - Spoken amounts say 美元, 港币 … instead of always 元.
+  - The 计划清单 total is one shared helper; the transfer keypad uses the shared amount rules.
+
+Verified:
+- 137 unit tests, including `currency.test.ts`: conversion in every total, SQL and UI agreeing,
+  budget currency, transfer pairing between and within currencies, rates, relabelling, and seeded
+  defaults.
+- 179/179 flow steps across 393/402, the SE and the folded Duo. The new `currencyflow` covers a
+  Chase account in dollars, a $10 expense, a Chase → 现金 transfer (estimate kept when tapped
+  through; real arrival typed), a rate change, and the 统计货币 switched to 美元.
+- axe finds only the accepted contrast and label findings.
+- Not verified on a device.
+
+## Search and recurring records — November 24, 2026
+
+Feature-menu items 1 and 2 (`docs/FEATURE_MENU.md`), neither in the original app.
+- **搜索记录** (`/search`, from 我的 and a magnifier on 全部账单):
+  - Every word must match a record's note, category, subcategory or account name. A number also
+    matches the amount (25, 25.5, ¥25.00, $38.50).
+  - % and _ are matched literally.
+  - 全部/支出/收入 chips narrow the results, which are grouped by day with totals in the 统计货币,
+    up to the latest 500.
+  - Coming back from a record re-runs the current search.
+- **周期记账** (`/recurring`, `/recurring-edit`, from 我的 and 设置):
+  - Weekly, monthly (the 31st on each month's last day) or yearly rules for an expense or income,
+    with an account, a category and optional subcategory, and a note.
+  - A past first date makes the missed records at once ("按计划补记了 2 笔").
+  - Due records are made before Home first reads at launch, and whenever the app comes back to the
+    foreground; once per rule and date.
+  - Edits apply to what's still to come; pause and resume carry on from today; deleting keeps the
+    records.
+  - Migration v14.
+- The 我的 grid gains 搜索记录, 周期记账 and 全部账单 in its free second row, drawn as line icons in
+  the originals' style.
+- Verification tooling moved from /tmp (macOS deleted most of it) to `~/rich-verify`, off-repo.
+
+- **Review fixes** (independent code review of search and 周期记账):
+  - Records made when the app returns to the foreground now refresh Home, 全部账单, 资产管理 and
+    the budget tab (`src/platform/dataEvents.ts`).
+  - Saving a rule and making its records are separate steps, so a failure in the second can't look
+    like a failed save and invite a duplicate rule. The 补记 count covers that rule only.
+  - A recurring record moved to another day leaves its rule, so it can't collide with or cancel
+    that day's occurrence.
+  - Rule runs are serialized, and a failing rule is logged and skipped while the rest still run.
+  - Rescheduling a rule that already ran never brings back deleted records.
+  - The editor shows 重新读取 when loading fails, and scales with the screen.
+  - Search clears an old error when the query is emptied, shows 搜索中…, and finds signed or
+    grouped amounts (−25.00, 2,500).
+
+Verified:
+- 155 unit tests (search terms and escaping, schedules, catch-up, pause/resume, edits, delete
+  guards, moved records, a failing rule, overlapping runs, rescheduling).
+- 223/223 flow steps across 393/402, the SE and the folded Duo. New `searchflow`, and
+  `recurringflow` (including the next-day foreground catch-up showing on Home).
+- axe finds only the accepted contrast findings.
+- Not verified on a device.
+
+## Online exchange rates, full numeral font — November 26, 2026
+
+The owner's decisions: OK to re-subset the font; rates may come from the internet; the 成为Rich会员
+band stays out, since the app will be renamed and rebranded once everything is built.
+- **Exchange rates:**
+  - The European Central Bank's daily reference rates via Frankfurter (`api.frankfurter.dev`;
+    free, no key, CORS-enabled), since Apple's Calculator feed isn't available to apps.
+  - Fetched by `CurrencyProvider` at launch at most every 12 hours, in the background. Offline or a
+    bad reply keeps the last rates.
+  - 货币与汇率 gains 自动更新汇率 (on by default), the rates' date (2026年11月26日的汇率) and
+    立即更新. Typing a rate in turns auto-update off ("已改为手动填写").
+  - It's the app's only network request, and sends no personal data. 隐私政策, CLAUDE.md,
+    TECHNICAL and the App Store notes say so.
+  - The live feed gave 100 USD = ¥666.00 today; the seeded ¥710 was a rough guess.
+- **Font:** `RichRounded-Bold.ttf` re-subset from the original's `round_blod.ttf` with $ € £ and the
+  letters of HK$ and C$, under the same renamed family. The existing glyphs' metrics are unchanged.
+  `MoneySymbol` now draws every symbol in the font.
+- **Verified:** 170 unit tests (the reply parsing, the timeout and offline cases, staleness and
+  storage). `currencyflow` feeds a known reply for 立即更新 and checks that typing a rate in turns
+  it off; a live check got today's rates. 255/255 flow steps pass at all sizes.
+
+## 年度账单 (year in review) — November 26, 2026
+
+Feature-menu item 9; not in the original app.
+- **Where:** `/annual` opens from a 我的 tile, or from a year row on 本月结余.
+- **Year:** ‹ year › runs from the first year with records to this one.
+- **Hero:** 年度结余, with 收入 and 支出 each against the year before (比去年 +12%, or 去年没有可比).
+- **Charts and figures:**
+  - 12 month columns (支出 / 收入).
+  - 记账 N 笔 / 有记录的 M 天, and 月均支出 over the months the year has had.
+  - 支出最多的月份, 最常记的分类, and 最大的一笔 (opens the record).
+  - 支出排行, which opens the year's records for a category.
+- **Currency:** totals are in the 统计货币, rounded per record like every other total
+  (`src/features/annual/summary.ts`).
+- **Charts elsewhere:** with 12 columns the bar-top label is left to the readout above it.
+- **Verified:** unit tests for the year's totals, highlights, the months elapsed and the change
+  from last year. `annualflow` covers a 房租 rule back-dated to January, a latte and a salary;
+  252/252 flow steps pass at all sizes.
+
+## 预算提醒 (overspending alerts) — November 25, 2026
+
+Feature-menu item 4; not in the original app.
+- **When it shows:** assigning an expense to a budget (所属预算/计划), or editing an assigned
+  expense in 记一笔, may cross a line:
+  - past 80% → 预算快用完了「吃饭」本月已用 85%，还剩 ¥15.00;
+  - over budget → 预算超支「吃饭」本月已超支 ¥5.00.
+- **How:** only crossings count, so a budget already past the line says nothing more. Amounts are
+  in the budget's currency. The check compares the budget's summary before and after the change
+  (`withBudgetAlert`, `src/features/budgets/alerts.ts`).
+- **Setting:** 设置 › 记账 › 预算提醒 switch (on by default; `app_meta.budget_alerts`). It's an
+  in-app notice, since spending is recorded in the app.
+- **Verified:** 164 unit tests (crossings, exact ratios, month labels, the database round trip,
+  the switch), and `alertflow` (a ¥100 budget: 85%, then over by ¥5, then quiet when off). All
+  237 flow steps pass at all sizes; the iOS bundle builds. The lock's prompt and timing still need
+  a device.
+- 设置's 周期记账 row uses the repeat glyph from 我的.
+- **Review fixes** (independent code review of 解锁保护 and 预算提醒):
+  - **Lock gate:** a `checking` state covers the app on launch and on coming back until it has
+    decided, so records never flash before the lock. A check that fails stays locked (fail
+    closed), retrying the settings read first.
+  - **Live settings:** 安全 and a restored backup notify the gate (`dataEvents` channel `lock`), so
+    a newly enabled lock covers the very next trip to the app switcher.
+  - **Prompts:** the system prompt's own app-state changes (iOS inactive, the Android passcode
+    screen) are ignored, so a successful unlock doesn't lock again. 安全 shows a 离开后多久 choice
+    only once it's stored. Gate and page share `readLockSettings`.
+  - **Alerts:** they name the month a past record counts in (9月, 2025年9月) instead of always 本月,
+    and compare exact amounts (79.6% hasn't reached 80%). The detail page passes its known
+    "before" summary, and single-budget summaries skip the others.
+
+## 解锁保护 (Face ID lock) — November 24, 2026
+
+Feature-menu item 3; not in the original app.
+- **Setting:** 设置 › 安全 › 解锁保护, which asks for verification before turning it on or off. Then
+  choose how long the app can be away before it asks again: 立即, 1 分钟 or 5 分钟.
+- **Lock screen:** the system prompt shows Face ID, Touch ID or 指纹, falling back to the phone's
+  passcode. A 使用…解锁 button retries if it's cancelled.
+- **Privacy cover:** whenever the app goes inactive, a green cover hides it, so the app switcher
+  shows no records.
+- **No lock-out:** it never locks when the phone has no passcode any more (`shouldLock`,
+  unit-tested). Being away counts only time in the background, not the Face ID prompt itself.
+- **Build:** adds `expo-local-authentication`, with the Face ID usage text in `app.json`.
+- **隐私政策:** says the phone does the verification and the app only learns pass/fail.
+- **Web preview:** the switch is disabled with an explanation, and nothing ever locks
+  (`securityflow`). The iOS bundle builds. **Not verified on a device**: Face ID, the passcode
+  fallback and the app-switcher cover need a phone.
+
 ## Future idea needing user research: a personal AI assistant for logging
 
 Idea (owner, November 19, 2026): let people pick an AI assistant of their choice and connect phone
@@ -492,7 +716,7 @@ chooses the category and taps 确定.
   encrypted.
 - The local web export is a convenient inspection surface; final iOS and Android safe-area,
   status-bar, keyboard, launcher-icon, and SQLite behavior require native-device verification.
-- No cloud sync, recurring entries, receipt attachments, search, authentication, or
+- No cloud sync, receipt attachments, authentication, or
   multi-currency conversion is currently implemented in the replica.
 - CSV v1 does not carry budget assignments; CSV v2 carries assignments and transfer links but not
   savings plans. The full database backup carries everything.

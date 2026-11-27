@@ -107,10 +107,48 @@ Invariants:
 - `budget_envelope_id` may only be set on `expense` rows (trigger); `updateTransaction` clears it when the type changes
 - `transfer_group_id` may only be set on `balance_adjustment` rows (trigger). A transfer is exactly one negative and one positive row in different accounts; `createTransfer` / `updateTransfer` / `deleteTransfer` (`src/db/repo/transactions.ts`) write both sides in one SQLite transaction. Migration v11 linked earlier transfers only when unambiguous (opposite amounts, same day and note, different accounts, written within two seconds, each row matching exactly one partner); anything else stays as separate adjustments.
 
+#### Currencies (migration v13)
+
+- `accounts.currency` and `budget_envelopes.currency` (ISO code, default `CNY`): a record's amount
+  is in its account's currency; a budget's amounts, spend and its plans' amounts are in the
+  budget's. A new budget starts in the 统计货币.
+- `currency_rates(code, cny_micros, updated_at)`: 人民币 millionths per unit, typed in on
+  设置 › 货币与汇率, or fetched: the European Central Bank's daily reference rates via
+  Frankfurter (`src/features/currency/onlineRates.ts`; `GET api.frankfurter.dev/v1/latest?base=CNY`,
+  no key, no personal data). The fetch runs from `CurrencyProvider` at launch at most every 12
+  hours while `app_meta.rates_auto` isn't `'0'`; `rates_fetched_at` and `rates_date` record it.
+  Typing a rate in turns auto-update off. Offline or a bad reply keeps the last rates. This is the
+  app's only network request (approved by the owner, 2026-11-26).
+- `transactions_converted` (view): every record plus `currency`, `base_cents` (人民币 cents, REAL)
+  and `display_cents` (in `app_meta.display_currency`). Totals across accounts sum these and round
+  once (`CAST(ROUND(SUM(...)) AS INTEGER)`); with everything in 人民币 the sums are exact. Budget
+  spend converts `base_cents` into each budget's currency.
+- Transfers between currencies store each side in its own account's currency
+  (`TransferInput.toAmountCents`).
+- UI conversion goes through `CurrencyProvider` (`components/currency/CurrencyContext.tsx`), which
+  `设置 › 货币与汇率` reloads.
+
+#### Recurring records (migration v14)
+
+- `recurring_rules`: type, amount, account, category/subcategory, note, `frequency`
+  (weekly / monthly / yearly), `start_date`, `next_index` (the next occurrence to make), `is_paused`.
+  The schedule is in `src/features/recurring/schedule.ts`: occurrence n counts from the start; a
+  monthly rule on the 31st falls on each month's last day, a yearly Feb 29 on Feb 28.
+- `transactions.recurring_rule_id` marks a record a rule made; a unique index on
+  `(recurring_rule_id, date)` keeps one per rule and date, so `runRecurringRules` is safe to rerun.
+  It runs before Home first reads at launch, and again when the app returns to the foreground;
+  at most 120 per rule per run.
+- Edits apply to records still to come. A new schedule, or resuming, carries on from today
+  without making the missed ones. Deleting a rule keeps its records (`ON DELETE SET NULL`). A rule
+  keeps its account, category and subcategory from being deleted.
+
 #### `app_meta`
 
-Key/value settings kept with the data (and in database backups): `asset_goal_cents` (目标资产),
-`profile_nickname` (the name on 我的; there is no sign-in), `reminder_time` (`HH:MM` while the
+Key/value settings kept with the data (and in database backups): `asset_goal_cents` (目标资产, in
+`asset_goal_currency`), `display_currency` (统计货币),
+`profile_nickname` (the name on 我的; there is no sign-in), `budget_alerts` (预算提醒, on unless `'0'`), `app_lock` / `app_lock_after`
+(解锁保护 on, and the seconds away before it asks again; `components/security/AppLockGate.tsx`
+never locks when the phone has no passcode, so the owner can't be locked out), `reminder_time` (`HH:MM` while the
 daily 记账提醒 is on, `''` while off) and `reminder_time_last` (the time to offer when it's turned
 back on). The reminder itself is a local notification scheduled with `expo-notifications`
 (`src/platform/reminders.ts`); nothing is sent off the device, and the web preview can't schedule it.
@@ -201,7 +239,7 @@ Compatible with original RICH app exports.
 **Headers (English):**
 
 ```
-date,type,amount,account,account_id,category,category_id,subcategory,subcategory_id,note,budget,budget_id,transfer_group_id
+date,type,amount,account,account_id,category,category_id,subcategory,subcategory_id,note,budget,budget_id,transfer_group_id,currency
 ```
 
 **Format:**
@@ -209,7 +247,7 @@ date,type,amount,account,account_id,category,category_id,subcategory,subcategory
 - Date: `YYYY-MM-DD`
 - Type: `expense`, `income`, `balance_adjustment`
 - Includes IDs for better round-trip
-- `budget`/`budget_id`: the 所属预算 of an expense; `transfer_group_id`: the same value on both sides of a transfer (appended columns, export only). Savings plans are only in the database backup.
+- `budget`/`budget_id`: the 所属预算 of an expense; `transfer_group_id`: the same value on both sides of a transfer; `currency`: the account's currency, which `amount` is in (appended columns, export only). Savings plans are only in the database backup.
 
 ### Database Export
 

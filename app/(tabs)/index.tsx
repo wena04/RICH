@@ -30,9 +30,11 @@ import {
 } from "@/src/db/repo/transactions";
 import { useLayoutScale } from "@/components/rich/useScaledStyles";
 import { centsToYuan } from "@/src/utils/money";
+import { useCurrency } from "@/components/currency/CurrencyContext";
 import { RichBrandName } from "@/components/rich";
 import { MonthPickerSheet } from "@/components/rich/MonthPickerSheet";
 import { LedgerDayHeader, LedgerDays, LedgerRow, groupLedgerByDay } from "@/components/rich/LedgerList";
+import { useDataChanged } from "@/src/platform/dataEvents";
 
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 const MONTH_NAMES_CN = [
@@ -101,15 +103,19 @@ export default function HomeScreen() {
       loadTransactions();
     }, [loadTransactions]),
   );
+  // 周期记账 records made when the app came back to the foreground.
+  useDataChanged(() => void loadTransactions());
 
+  // Totals across accounts are in the 统计货币.
+  const { toDisplay, displaySymbol } = useCurrency();
   const { monthExpense, monthIncome } = useMemo(() => {
     let e = 0, i = 0;
     transactions.forEach((t) => {
-      if (t.type === "expense") e += t.amountCents;
-      else if (t.type === "income") i += t.amountCents;
+      if (t.type === "expense") e += toDisplay(t.amountCents, t.account.currency);
+      else if (t.type === "income") i += toDisplay(t.amountCents, t.account.currency);
     });
     return { monthExpense: e, monthIncome: i };
-  }, [transactions]);
+  }, [transactions, toDisplay]);
 
   const daysWithEntries = useMemo(() => {
     const s = new Set<number>();
@@ -118,7 +124,7 @@ export default function HomeScreen() {
   }, [transactions]);
 
   // Group transactions by date (descending) for the list below the calendar
-  const groups = useMemo(() => groupLedgerByDay(transactions), [transactions]);
+  const groups = useMemo(() => groupLedgerByDay(transactions, { toDisplay }), [transactions, toDisplay]);
 
   const visibleGroups = useMemo(
     () => (filterDate ? groups.filter((group) => group.date === filterDate) : groups),
@@ -308,12 +314,12 @@ export default function HomeScreen() {
             <View style={styles.totals}>
               <View style={styles.totItem}>
                 <Text style={styles.totLabel}>总支出</Text>
-                <Text style={styles.totValue}>¥ {centsToYuan(monthExpense)}</Text>
+                <Text style={styles.totValue}>{displaySymbol} {centsToYuan(monthExpense)}</Text>
               </View>
               <View style={styles.totDivider} />
               <View style={styles.totItem}>
                 <Text style={styles.totLabel}>总收入</Text>
-                <Text style={styles.totValue}>¥ {centsToYuan(monthIncome)}</Text>
+                <Text style={styles.totValue}>{displaySymbol} {centsToYuan(monthIncome)}</Text>
               </View>
             </View>
           </View>

@@ -91,9 +91,11 @@ export async function updateCategory(
 }
 
 export async function canDeleteCategory(db: AppDb, id: string): Promise<boolean> {
+  // Records and 周期记账 rules both keep a category in use.
   const txRow = await db.getFirstAsync<{ cnt: number }>(
-    'SELECT COUNT(1) AS cnt FROM transactions WHERE category_id = ?',
-    [id]
+    `SELECT (SELECT COUNT(1) FROM transactions WHERE category_id = ?)
+          + (SELECT COUNT(1) FROM recurring_rules WHERE category_id = ?) AS cnt`,
+    [id, id]
   );
   if ((txRow?.cnt ?? 0) !== 0) return false;
 
@@ -242,8 +244,9 @@ export async function updateSubcategory(
 
 export async function canDeleteSubcategory(db: AppDb, id: string): Promise<boolean> {
   const row = await db.getFirstAsync<{ cnt: number }>(
-    'SELECT COUNT(1) AS cnt FROM transactions WHERE subcategory_id = ?',
-    [id]
+    `SELECT (SELECT COUNT(1) FROM transactions WHERE subcategory_id = ?)
+          + (SELECT COUNT(1) FROM recurring_rules WHERE subcategory_id = ?) AS cnt`,
+    [id, id]
   );
   return (row?.cnt ?? 0) === 0;
 }

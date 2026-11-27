@@ -45,7 +45,7 @@ npm run icons:trace -- <dir>   # re-trace the original rasters (kept off-repo) i
 
 ## Architecture
 
-Local-first: SQLite is the only source of truth. No backend, sign-in, analytics, or cloud sync — do not add any. Full details in `docs/TECHNICAL.md`.
+Local-first: SQLite is the only source of truth. No backend, sign-in, analytics, or cloud sync — do not add any. The one network request is the optional daily exchange-rate fetch (public ECB reference rates via Frankfurter, no personal data; `src/features/currency/onlineRates.ts`, switchable in 货币与汇率) — the owner approved it on 2026-11-26; don't add others without asking. Full details in `docs/TECHNICAL.md`.
 
 - `app/` — Expo Router screens. Tabs in `app/(tabs)/`, entry/edit flows in `app/transaction/`, budget editor in `app/budget/`.
 - `src/db/` — schema and data layer:
@@ -64,9 +64,13 @@ Local-first: SQLite is the only source of truth. No backend, sign-in, analytics,
 Key invariants spread across files:
 
 - Money is integer cents; dates are local `YYYY-MM-DD` strings (`src/utils/money.ts`, `date.ts`).
+- Amounts are in their account's currency (a budget's in the budget's). Anything that adds records
+  across accounts must convert: SQL via the `transactions_converted` view, UI via `useCurrency()`.
+  Never sum `amount_cents` across accounts directly (`src/domain/currency.ts`, migration v13).
 - `balance_adjustment` transactions have no category and are excluded from income/expense analytics.
 - Transfers are a matched negative/positive adjustment pair sharing `transactions.transfer_group_id` (migration v11), written, edited, and deleted together through the transfer functions in `src/db/repo/transactions.ts`.
 - Transaction entry/edit references categories by stable ID, not name.
+- 周期记账 records carry `transactions.recurring_rule_id`, unique per rule and date (migration v14); make them only through `runRecurringRules` (`src/db/repo/recurring.ts`).
 
 ## Privacy and data-safety rules
 

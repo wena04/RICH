@@ -1,6 +1,7 @@
 RichRounded-Bold.ttf is a digits-and-currency subset of 源柔ゴシックP Bold (Gen Jyuu Gothic P
 Bold, derived from Source Han Sans and M+ OUTLINE FONTS) as bundled with the original Rich 1.1.0
-app (round_blod.ttf). It was subset and renamed so it does not use the Reserved Font Name 'Source'.
+app (round_blod.ttf): digits, ¥ $ € £, the letters H K C (for HK$ and C$) and a few signs. It was
+subset and renamed so it does not use the Reserved Font Name 'Source'.
 Licensed under the SIL Open Font License 1.1; this notice must accompany the font file.
 
 [Source Han Sans]

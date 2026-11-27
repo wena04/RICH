@@ -1,4 +1,6 @@
 import type { AppDb } from '@/src/db/db';
+import { BOUND_CURRENCY_RATE, amountAtRate, sumCents } from '@/src/db/repo/currency';
+import type { CurrencyCode } from '@/src/domain/currency';
 
 /** Where to draw a breakdown from. Dates are local `YYYY-MM-DD`; omit both for all time. */
 export type BreakdownFilter = {
@@ -7,6 +9,8 @@ export type BreakdownFilter = {
   endExclusive?: string;
   /** Only records assigned to this budget (所属预算). */
   envelopeId?: string;
+  /** Totals in this currency (e.g. a budget's own); the 统计货币 when left out. */
+  currency?: CurrencyCode;
 };
 
 export type SubcategorySlice = {
@@ -146,6 +150,9 @@ export async function getCategoryBreakdown(db: AppDb, filter: BreakdownFilter): 
     clauses.push('t.budget_envelope_id = ?');
     params.push(filter.envelopeId);
   }
+  // In the 统计货币, or in `filter.currency` (a budget's own) when given.
+  const sumSql = sumCents(filter.currency ? amountAtRate('t', BOUND_CURRENCY_RATE) : 't.display_cents');
+  if (filter.currency) params.unshift(filter.currency);
   const rows = await db.getAllAsync<{
     category_id: string;
     category_name: string;
@@ -159,8 +166,8 @@ export async function getCategoryBreakdown(db: AppDb, filter: BreakdownFilter): 
     `SELECT
        c.id AS category_id, c.name AS category_name, c.icon AS category_icon,
        s.id AS subcategory_id, s.name AS subcategory_name, s.icon AS subcategory_icon,
-       SUM(t.amount_cents) AS total_cents, COUNT(*) AS count
-     FROM transactions t
+       ${sumSql} AS total_cents, COUNT(*) AS count
+     FROM transactions_converted t
      JOIN categories c ON c.id = t.category_id
      LEFT JOIN subcategories s ON s.id = t.subcategory_id
      WHERE ${clauses.join(' AND ')}

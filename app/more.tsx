@@ -5,6 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NicknameSheet } from '@/components/mine/NicknameSheet';
 import { RichChevron } from '@/components/rich/RichChevron';
+import { AnnualGlyph } from '@/components/rich/AnnualGlyph';
+import { RepeatGlyph } from '@/components/rich/RepeatGlyph';
+import { SearchGlyph } from '@/components/rich/SearchGlyph';
 import { ScreenHeader } from '@/components/rich/ScreenHeader';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
 import { PRIMARY_GREEN } from '@/constants/Colors';
@@ -16,7 +19,9 @@ import { currentMonth } from '@/src/utils/month';
 
 type Tool = {
   label: string;
-  icon: ImageSourcePropType;
+  /** Original artwork, or `null` for a tool the original didn't have (drawn by `glyph`). */
+  icon: ImageSourcePropType | null;
+  glyph?: 'search' | 'repeat' | 'annual';
   /** The artwork's canvas in points (its 3x PNG width ÷ 3). */
   canvas: 24 | 28;
   href: Href;
@@ -30,6 +35,11 @@ const TOOLS: Tool[] = [
   { label: '导出数据', icon: require('../assets/images/ui/icon_data_export.png'), canvas: 28, href: '/import-export' },
   { label: '帮助中心', icon: require('../assets/images/ui/icon_help_center.png'), canvas: 28, href: '/about' },
   { label: '隐私协议', icon: require('../assets/images/ui/icon_agreement.png'), canvas: 24, href: '/privacy' },
+  // Added after the original's tools, in the free space of the second row.
+  { label: '搜索记录', icon: null, glyph: 'search', canvas: 24, href: '/search' },
+  { label: '周期记账', icon: null, glyph: 'repeat', canvas: 24, href: '/recurring' },
+  { label: '全部账单', icon: require('../assets/images/ui/icon_slices.png'), canvas: 24, href: '/transactions' },
+  { label: '年度账单', icon: null, glyph: 'annual', canvas: 24, href: '/annual' },
 ];
 
 /**
@@ -143,7 +153,15 @@ export default function MineScreen() {
               accessibilityLabel={tool.label.replace('\n', '')}
             >
               {/* The original draws every tool 25pt tall and 1.042× its canvas wide. */}
-              <Image source={tool.icon} style={[styles.toolArt, tool.canvas === 28 && styles.toolArtWide]} resizeMode="stretch" accessible={false} />
+              {tool.icon ? (
+                <Image source={tool.icon} style={[styles.toolArt, tool.canvas === 28 && styles.toolArtWide]} resizeMode="stretch" accessible={false} />
+              ) : tool.glyph === 'repeat' ? (
+                <RepeatGlyph size={25} />
+              ) : tool.glyph === 'annual' ? (
+                <AnnualGlyph size={25} />
+              ) : (
+                <SearchGlyph size={25} />
+              )}
               <Text style={styles.toolLabel}>{tool.label}</Text>
             </Pressable>
           ))}

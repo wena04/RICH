@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CategoryIcon } from '@/components/icons/CategoryIcon';
 import { ScreenHeader } from '@/components/rich';
+import { SearchGlyph } from '@/components/rich/SearchGlyph';
 import { Text, View } from '@/components/Themed';
 import {
   ACCESSIBLE_GREEN,
@@ -27,8 +28,11 @@ import { getDb } from '@/src/db/db';
 import { listTransactions, type TransactionListItem } from '@/src/db/repo/transactions';
 import { formatIsoDateCN } from '@/src/utils/date';
 import { centsToYuan } from '@/src/utils/money';
+import { useCurrency } from '@/components/currency/CurrencyContext';
+import { currencySymbol } from '@/src/domain/currency';
 import { RichChevron } from '@/components/rich/RichChevron';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
+import { useDataChanged } from '@/src/platform/dataEvents';
 
 type Section = {
   title: string;
@@ -87,7 +91,11 @@ export default function TransactionsScreen() {
       };
     }, [refresh]),
   );
+  // 周期记账 records made when the app came back to the foreground.
+  useDataChanged(() => void refresh());
 
+  // Day totals are in the 统计货币; each row in its account's currency.
+  const { toDisplay, displaySymbol } = useCurrency();
   const sections: Section[] = useMemo(() => {
     const byDate = new Map<string, TransactionListItem[]>();
     for (const transaction of items ?? []) {
@@ -100,22 +108,33 @@ export default function TransactionsScreen() {
       let expenseCents = 0;
       let incomeCents = 0;
       for (const transaction of data) {
-        if (transaction.type === 'expense') expenseCents += transaction.amountCents;
-        if (transaction.type === 'income') incomeCents += transaction.amountCents;
+        const cents = toDisplay(transaction.amountCents, transaction.account.currency);
+        if (transaction.type === 'expense') expenseCents += cents;
+        if (transaction.type === 'income') incomeCents += cents;
       }
       return { title: date, data, totals: { expenseCents, incomeCents } };
     });
-  }, [items]);
+  }, [items, toDisplay]);
 
   const addButton = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="记一笔"
-      onPress={() => router.push('/transaction/new')}
-      style={({ pressed }) => [styles.headerAction, pressed && styles.controlPressed]}
-    >
-      <Image source={require('../../assets/images/ui/icon_add.png')} style={styles.addArt} accessible={false} />
-    </Pressable>
+    <View style={styles.headerActions}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="搜索记录"
+        onPress={() => router.push('/search')}
+        style={({ pressed }) => [styles.headerAction, pressed && styles.controlPressed]}
+      >
+        <SearchGlyph size={22} accent={false} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="记一笔"
+        onPress={() => router.push('/transaction/new')}
+        style={({ pressed }) => [styles.headerAction, pressed && styles.controlPressed]}
+      >
+        <Image source={require('../../assets/images/ui/icon_add.png')} style={styles.addArt} accessible={false} />
+      </Pressable>
+    </View>
   );
 
   return (
@@ -126,6 +145,7 @@ export default function TransactionsScreen() {
         subtitle={items ? `${items.length} 笔记录` : '正在读取'}
         onBack={() => router.back()}
         right={addButton}
+        actionWidth={88}
         borderBottom
       />
 
@@ -171,8 +191,8 @@ export default function TransactionsScreen() {
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>{formatIsoDateCN(section.title)}</Text>
               <View style={styles.sectionTotals}>
-                <Text style={styles.expenseTotal}>支 ¥{centsToYuan(section.totals.expenseCents)}</Text>
-                <Text style={styles.incomeTotal}>收 ¥{centsToYuan(section.totals.incomeCents)}</Text>
+                <Text style={styles.expenseTotal}>支 {displaySymbol}{centsToYuan(section.totals.expenseCents)}</Text>
+                <Text style={styles.incomeTotal}>收 {displaySymbol}{centsToYuan(section.totals.incomeCents)}</Text>
               </View>
             </View>
           )}
@@ -203,7 +223,7 @@ export default function TransactionsScreen() {
                   </Text>
                 </View>
                 <Text style={[styles.rowAmount, { color: amount.color }]}>
-                  {amount.sign}¥{centsToYuan(amount.cents)}
+                  {amount.sign}{currencySymbol(item.account.currency)}{centsToYuan(amount.cents)}
                 </Text>
                 <RichChevron tone="muted" />
               </Pressable>
@@ -217,6 +237,7 @@ export default function TransactionsScreen() {
 
 const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: CARD_BACKGROUND },
+  headerActions: { flexDirection: 'row', justifyContent: 'flex-end' },
   headerAction: {
     width: 44,
     height: 44,

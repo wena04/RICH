@@ -10,7 +10,14 @@ import { useLayoutScale, useScaledStyles } from '@/components/rich/useScaledStyl
 import { PRIMARY_GREEN, TEXT_PRIMARY } from '@/constants/Colors';
 import { getDb } from '@/src/db/db';
 import { listAccounts } from '@/src/db/repo/accounts';
-import { ACCOUNT_KINDS, BANKS, type AccountKind, accountGroupFrom, defaultAccountName } from '@/src/domain/accountKinds';
+import {
+  ACCOUNT_KINDS,
+  KIND_SHEETS,
+  US_ACCOUNT_KINDS,
+  type AccountKind,
+  accountGroupFrom,
+  defaultAccountName,
+} from '@/src/domain/accountKinds';
 
 const SELECTED = require('../../assets/images/ui/btn_select.png');
 const UNSELECTED = require('../../assets/images/ui/btn_unselect.png');
@@ -27,7 +34,8 @@ export default function AddAccountScreen() {
   const styles = useScaledStyles(baseStyles, { measuredAt: 402, keep: FIXED });
   const k = useLayoutScale() * (393 / 402);
   const [kind, setKind] = useState<AccountKind | null>(null);
-  const [banks, setBanks] = useState(false);
+  // The sheet of banks (or cards) a 银行卡 / 美国银行卡 / 美国信用卡 row opened.
+  const [sheet, setSheet] = useState<AccountKind[] | null>(null);
   // What the person typed; until then the kind's name is the grey placeholder and is used as is.
   const [name, setName] = useState('');
   const [hint, setHint] = useState<string | null>(null);
@@ -52,7 +60,36 @@ export default function AddAccountScreen() {
     setKind(next);
     setName('');
     setHint(null);
-    setBanks(false);
+    setSheet(null);
+  }
+
+  const isKind = (a: AccountKind | null, b: AccountKind) => !!a && a.icon === b.icon && a.name === b.name;
+
+  function renderKind(row: AccountKind) {
+    const choices = KIND_SHEETS[row.icon];
+    const selected = choices ? choices.some((c) => isKind(kind, c)) : isKind(kind, row);
+    const what = row.icon === 'us_card' ? '信用卡' : '银行';
+    return (
+      <Pressable
+        key={row.icon}
+        onPress={() => (choices ? setSheet(choices) : choose(row))}
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        accessibilityRole={choices ? 'button' : 'radio'}
+        accessibilityState={choices ? undefined : { checked: selected }}
+        aria-checked={choices ? undefined : selected}
+        accessibilityLabel={choices ? (selected && kind ? `${row.name}，已选${kind.name}` : `${row.name}，选择${what}`) : row.name}
+      >
+        <AccountIcon type={row.type} icon={row.icon} size={20.6 * k} />
+        <Text style={styles.rowLabel}>{row.name}</Text>
+        {choices ? (
+          <View style={styles.chevronSlot}>
+            <RichChevron />
+          </View>
+        ) : (
+          <Image source={selected ? SELECTED : UNSELECTED} style={styles.radio} accessible={false} />
+        )}
+      </Pressable>
+    );
   }
 
   function next() {
@@ -63,7 +100,10 @@ export default function AddAccountScreen() {
       if (message) AccessibilityInfo.announceForAccessibility?.(message);
       return;
     }
-    router.push({ pathname: '/accounts/balance', params: { group, name: trimmed, type: kind.type, icon: kind.icon } });
+    router.push({
+      pathname: '/accounts/balance',
+      params: { group, name: trimmed, type: kind.type, icon: kind.icon, currency: kind.currency ?? '' },
+    });
   }
 
   return (
@@ -114,45 +154,24 @@ export default function AddAccountScreen() {
 
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
         <Text style={styles.section}>选择账户类型</Text>
-        {ACCOUNT_KINDS[group].map((row) => {
-          const opensBanks = row.icon === 'yinhangka';
-          const selected = opensBanks ? kind?.type === 'bank' : kind?.icon === row.icon;
-          return (
-            <Pressable
-              key={row.icon}
-              onPress={() => (opensBanks ? setBanks(true) : choose(row))}
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-              accessibilityRole={opensBanks ? 'button' : 'radio'}
-              accessibilityState={opensBanks ? undefined : { checked: selected }}
-              aria-checked={opensBanks ? undefined : selected}
-              accessibilityLabel={opensBanks ? (selected && kind ? `银行卡，已选${kind.name}` : '银行卡，选择银行') : row.name}
-            >
-              <AccountIcon type={row.type} icon={row.icon} size={20.6 * k} />
-              <Text style={styles.rowLabel}>{row.name}</Text>
-              {opensBanks ? (
-                <View style={styles.chevronSlot}>
-                  <RichChevron />
-                </View>
-              ) : (
-                <Image source={selected ? SELECTED : UNSELECTED} style={styles.radio} accessible={false} />
-              )}
-            </Pressable>
-          );
-        })}
+        {ACCOUNT_KINDS[group].map(renderKind)}
+        {/* US accounts (in US dollars), below the original list. */}
+        <Text style={[styles.section, styles.sectionGap]}>美国账户 · 美元</Text>
+        {US_ACCOUNT_KINDS[group].map(renderKind)}
       </ScrollView>
 
-      <Modal visible={banks} transparent animationType="slide" onRequestClose={() => setBanks(false)}>
+      <Modal visible={!!sheet} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
         <View style={styles.overlay}>
-          <Pressable style={styles.backdrop} onPress={() => setBanks(false)} accessibilityRole="button" accessibilityLabel="关闭" />
+          <Pressable style={styles.backdrop} onPress={() => setSheet(null)} accessibilityRole="button" accessibilityLabel="关闭" />
           <View style={styles.sheet}>
             <ScrollView showsVerticalScrollIndicator={false} accessibilityLabel="选择银行">
-              {BANKS.map((bank) => (
+              {(sheet ?? []).map((bank) => (
                 <Pressable
                   key={bank.icon}
                   onPress={() => choose(bank)}
                   style={({ pressed }) => [styles.bankRow, pressed && styles.rowPressed]}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: kind?.icon === bank.icon }}
+                  accessibilityState={{ selected: isKind(kind, bank) }}
                   accessibilityLabel={bank.name}
                 >
                   <AccountIcon type={bank.type} icon={bank.icon} size={20.6 * k} />
@@ -190,6 +209,7 @@ const baseStyles = StyleSheet.create({
   list: { flex: 1, backgroundColor: '#FFFFFF' },
   listContent: { paddingTop: 25, paddingBottom: 40 },
   section: { marginLeft: 21.3, marginBottom: 1.3, fontSize: 14.5, lineHeight: 18, color: '#777777' },
+  sectionGap: { marginTop: 22 },
   row: { height: 51.5, flexDirection: 'row', alignItems: 'center', paddingLeft: 20.7, paddingRight: 13.9 },
   rowPressed: { backgroundColor: '#F7F7F7' },
   rowLabel: { flex: 1, marginLeft: 10.4, fontSize: 15.2, color: '#333333' },

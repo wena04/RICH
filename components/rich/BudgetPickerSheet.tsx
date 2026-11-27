@@ -14,6 +14,7 @@ import {
   TEXT_PRIMARY,
   TEXT_SECONDARY,
 } from "@/constants/Colors";
+import { currencySymbol } from "@/src/domain/currency";
 import type { BudgetEnvelopeSummary } from "@/src/domain/types";
 import { centsToYuan } from "@/src/utils/money";
 
@@ -96,8 +97,8 @@ export function BudgetPickerSheet({
               const over = figure === "remaining" && remainingCents < 0;
               const figureText =
                 figure === "amount"
-                  ? `¥${centsToYuan(amountCents)}/月`
-                  : `${over ? "超支" : "剩余"} ¥${centsToYuan(Math.abs(remainingCents))}`;
+                  ? `${currencySymbol(envelope.currency)}${centsToYuan(amountCents)}/月`
+                  : `${over ? "超支" : "剩余"} ${currencySymbol(envelope.currency)}${centsToYuan(Math.abs(remainingCents))}`;
               return (
                 <Pressable
                   key={envelope.id}

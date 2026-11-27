@@ -31,6 +31,7 @@ import { getCategoryBreakdown, type Breakdown } from '@/src/features/charts/brea
 import { centsToYuan } from '@/src/utils/money';
 import { addMonths, currentMonth, monthStartIso, nextMonth } from '@/src/utils/month';
 import { useLayoutScale, useScaledStyles } from '@/components/rich/useScaledStyles';
+import { useCurrency } from '@/components/currency/CurrencyContext';
 
 type Kind = 'expense' | 'income';
 
@@ -47,6 +48,8 @@ function windowEndFor(month: string, end: string): string {
 }
 
 export default function TrendsScreen() {
+  // Totals across accounts are in the 统计货币.
+  const { display, displaySymbol } = useCurrency();
   const styles = useScaledStyles(baseStyles);
   const k = useLayoutScale();
   const router = useRouter();
@@ -170,6 +173,7 @@ export default function TrendsScreen() {
           <View style={stale && styles.stale}>
             <View style={styles.card}>
               <MonthlyColumns
+                currency={display}
                 data={loaded.monthly}
                 kind={loaded.kind}
                 selectedMonth={loaded.month}
@@ -184,13 +188,14 @@ export default function TrendsScreen() {
                 <Text style={styles.listTitle}>{KIND_LABEL[loaded.kind]}排行</Text>
                 {breakdown && breakdown.count > 0 ? (
                   <Text style={styles.listMeta}>
-                    {breakdown.count} 笔 · ¥{centsToYuan(breakdown.totalCents)}
+                    {breakdown.count} 笔 · {displaySymbol}{centsToYuan(breakdown.totalCents)}
                   </Text>
                 ) : null}
               </View>
               {breakdown && breakdown.categories.length > 0 ? (
                 // Remount per month and type so unfolded categories don't carry over.
                 <CategoryBreakdownList
+                  symbol={displaySymbol}
                   key={`${loaded.kind}-${loaded.month}`}
                   breakdown={breakdown}
                   onOpenRecords={openRecords}

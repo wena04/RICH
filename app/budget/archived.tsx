@@ -20,6 +20,7 @@ import {
 } from '@/src/db/repo/envelopes';
 import type { BudgetEnvelope, SavingsPlan } from '@/src/domain/types';
 import { centsToYuan } from '@/src/utils/money';
+import { type CurrencyCode, currencySymbol } from '@/src/domain/currency';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
 
 type Row = {
@@ -37,6 +38,8 @@ export default function ArchivedScreen() {
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [envelopes, setEnvelopes] = useState<BudgetEnvelope[]>([]);
   const [plans, setPlans] = useState<SavingsPlan[]>([]);
+  // A plan's amounts are in its budget's currency.
+  const [planCurrency, setPlanCurrency] = useState<ReadonlyMap<string, CurrencyCode>>(new Map());
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -48,6 +51,7 @@ export default function ArchivedScreen() {
         listSavingsPlans(db, { includeArchived: true }),
       ]);
       setEnvelopes(allEnvelopes.filter((item) => item.isArchived));
+      setPlanCurrency(new Map(allEnvelopes.map((e) => [e.id, e.currency])));
       setPlans(allPlans.filter((item) => item.isArchived));
       setLoadState('ready');
     } catch (error) {
@@ -87,7 +91,7 @@ export default function ArchivedScreen() {
     key: plan.id,
     icon: plan.icon,
     name: plan.name,
-    meta: `${plan.status === 'completed' ? '已完成' : '已结束'} · 目标 ¥${centsToYuan(plan.targetCents)}`,
+    meta: `${plan.status === 'completed' ? '已完成' : '已结束'} · 目标 ${currencySymbol(planCurrency.get(plan.sourceEnvelopeId) ?? 'CNY')}${centsToYuan(plan.targetCents)}`,
     open: () => router.push({ pathname: '/budget/plan', params: { id: plan.id } }),
     restore: async () => setSavingsPlanArchived(await getDb(), plan.id, false),
   }));

@@ -14,12 +14,14 @@ import {
   monthsBetween,
   planFreezeForPeriod,
   planProgress,
-  totalPlanSavingsCents,
+  plansSavedIn,
 } from '@/src/features/budgets/envelopes';
+import { type CurrencyCode, currencyFrom } from '@/src/domain/currency';
 import { newId } from '@/src/utils/id';
 import { monthStartIso, nextMonth } from '@/src/utils/month';
 
 import type { AppDb } from '../db';
+import { amountAtRate, getCurrencySettings, sumCents } from './currency';
 
 type EnvelopeRow = {
   id: string;
@@ -31,6 +33,7 @@ type EnvelopeRow = {
   first_period_amount_cents: number | null;
   is_archived: number;
   sort_index: number;
+  currency: string;
 };
 
 type PlanRow = {
@@ -49,7 +52,7 @@ type PlanRow = {
 };
 
 const ENVELOPE_COLUMNS = `id, kind, name, icon, description, start_period, first_period_amount_cents,
-  is_archived, sort_index`;
+  is_archived, sort_index, currency`;
 
 const PLAN_COLUMNS = `id, name, icon, description, source_envelope_id, target_cents, monthly_cents,
   start_period, status, ended_period, is_archived, sort_index`;
@@ -65,6 +68,7 @@ function toEnvelope(row: EnvelopeRow): BudgetEnvelope {
     firstPeriodAmountCents: row.first_period_amount_cents,
     isArchived: row.is_archived === 1,
     sortIndex: row.sort_index,
+    currency: currencyFrom(row.currency),
   };
 }
 
@@ -139,6 +143,8 @@ export type CreateEnvelopeInput = {
   amountCents: number;
   startPeriod: string; // YYYY-MM
   firstPeriodAmountCents?: number | null;
+  /** The budget's currency; the 统计货币 when left out. */
+  currency?: CurrencyCode;
 };
 
 export async function createEnvelope(db: AppDb, input: CreateEnvelopeInput): Promise<string> {
@@ -151,8 +157,9 @@ export async function createEnvelope(db: AppDb, input: CreateEnvelopeInput): Pro
     await db.runAsync(
       `INSERT INTO budget_envelopes (
          id, kind, name, icon, description, start_period, first_period_amount_cents,
-         is_archived, sort_index, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+         is_archived, sort_index, currency, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?,
+         COALESCE(?, (SELECT value FROM app_meta WHERE key = 'display_currency'), 'CNY'), ?, ?)`,
       [
         id,
         input.kind,
@@ -162,6 +169,7 @@ export async function createEnvelope(db: AppDb, input: CreateEnvelopeInput): Pro
         input.startPeriod,
         input.kind === 'monthly' ? (input.firstPeriodAmountCents ?? null) : null,
         next?.next_index ?? 0,
+        input.currency ?? null,
         now,
         now,
       ],
@@ -291,13 +299,16 @@ async function getSpentByEnvelope(db: AppDb, period: string): Promise<{
     period_cents: number | null;
     all_time_cents: number | null;
   }>(
+    // In each budget's own currency.
     `SELECT
-       budget_envelope_id AS envelope_id,
-       SUM(CASE WHEN date >= ? AND date < ? THEN amount_cents ELSE 0 END) AS period_cents,
-       SUM(amount_cents) AS all_time_cents
-     FROM transactions
-     WHERE type = 'expense' AND budget_envelope_id IS NOT NULL
-     GROUP BY budget_envelope_id`,
+       v.budget_envelope_id AS envelope_id,
+       ${sumCents(`CASE WHEN v.date >= ? AND v.date < ? THEN ${amountAtRate('v', 're.cny_micros')} ELSE 0 END`)} AS period_cents,
+       ${sumCents(amountAtRate('v', 're.cny_micros'))} AS all_time_cents
+     FROM transactions_converted v
+     JOIN budget_envelopes e ON e.id = v.budget_envelope_id
+     LEFT JOIN currency_rates re ON re.code = e.currency
+     WHERE v.type = 'expense' AND v.budget_envelope_id IS NOT NULL
+     GROUP BY v.budget_envelope_id`,
     [start, endExclusive],
   );
   return {
@@ -309,14 +320,15 @@ async function getSpentByEnvelope(db: AppDb, period: string): Promise<{
 export async function getEnvelopeSummaries(
   db: AppDb,
   period: string,
-  opts: { includeArchived?: boolean } = {},
+  opts: { includeArchived?: boolean; envelopeId?: string } = {},
 ): Promise<BudgetEnvelopeSummary[]> {
-  const [envelopes, histories, plans, spent] = await Promise.all([
+  const [allEnvelopes, histories, plans, spent] = await Promise.all([
     listEnvelopes(db, opts),
     listAmountHistories(db),
     listSavingsPlans(db, { includeArchived: true }),
     getSpentByEnvelope(db, period),
   ]);
+  const envelopes = opts.envelopeId ? allEnvelopes.filter((e) => e.id === opts.envelopeId) : allEnvelopes;
   return envelopes.map((envelope) => {
     const amountCents = envelopeAmountForPeriod(envelope, histories.get(envelope.id) ?? [], period);
     const frozenCents = plans
@@ -340,8 +352,8 @@ export async function getEnvelopeSummary(
   id: string,
   period: string,
 ): Promise<BudgetEnvelopeSummary | null> {
-  const all = await getEnvelopeSummaries(db, period, { includeArchived: true });
-  return all.find((summary) => summary.envelope.id === id) ?? null;
+  const [summary] = await getEnvelopeSummaries(db, period, { includeArchived: true, envelopeId: id });
+  return summary ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -473,10 +485,11 @@ export async function getSavingsPlanSummaries(
     listSavingsPlans(db, opts),
     listEnvelopes(db, { includeArchived: true }),
   ]);
-  const names = new Map(envelopes.map((e) => [e.id, e.name]));
+  const byId = new Map(envelopes.map((e) => [e.id, e]));
   return plans.map((plan) => ({
     plan,
-    sourceEnvelopeName: names.get(plan.sourceEnvelopeId) ?? '',
+    sourceEnvelopeName: byId.get(plan.sourceEnvelopeId)?.name ?? '',
+    currency: byId.get(plan.sourceEnvelopeId)?.currency ?? 'CNY',
     progress: planProgress(plan, period),
     currentFreezeCents: planFreezeForPeriod(plan, period),
   }));
@@ -489,10 +502,10 @@ export async function getSavingsPlanSummaries(
 /** 结余: income minus expenses for the month. Balance adjustments and transfers are excluded. */
 export async function getMonthBalanceCents(db: AppDb, period: string): Promise<number> {
   const row = await db.getFirstAsync<{ balance_cents: number | null }>(
-    `SELECT SUM(CASE WHEN type = 'income' THEN amount_cents
-                     WHEN type = 'expense' THEN -amount_cents
-                     ELSE 0 END) AS balance_cents
-     FROM transactions
+    `SELECT ${sumCents(`CASE WHEN type = 'income' THEN display_cents
+                             WHEN type = 'expense' THEN -display_cents
+                             ELSE 0 END`)} AS balance_cents
+     FROM transactions_converted
      WHERE date >= ? AND date < ?`,
     [monthStartIso(period), monthStartIso(nextMonth(period))],
   );
@@ -508,19 +521,19 @@ export async function countArchived(db: AppDb): Promise<number> {
 }
 
 export async function getBudgetTabSummary(db: AppDb, period: string): Promise<BudgetTabSummary> {
-  const [balanceCents, envelopes, plans, archivedCount] = await Promise.all([
+  const [balanceCents, envelopes, plans, archivedCount, { display, rates }] = await Promise.all([
     getMonthBalanceCents(db, period),
     getEnvelopeSummaries(db, period),
     getSavingsPlanSummaries(db, period),
     countArchived(db),
+    getCurrencySettings(db),
   ]);
   return {
     period,
+    displayCurrency: display,
     balanceCents,
-    plansSavedCents: totalPlanSavingsCents(
-      plans.map((p) => p.plan),
-      period,
-    ),
+    // Each plan saves in its budget's currency; the total is in the 统计货币.
+    plansSavedCents: plansSavedIn(plans, period, display, rates),
     envelopes,
     plans,
     archivedCount,

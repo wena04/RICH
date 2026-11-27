@@ -57,7 +57,11 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-local-authentication",
+        { "faceIDPermission": "Rich记账 用面容 ID 确认是你本人后再打开账本。" }
+      ]
     ],
     "web": {
       "favicon": "./assets/images/icon-rich.png"

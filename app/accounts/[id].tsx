@@ -12,6 +12,7 @@ import { PRIMARY_GREEN, TEXT_PRIMARY } from '@/constants/Colors';
 import { getDb } from '@/src/db/db';
 import { type AccountWithBalance, listAccountsWithBalances } from '@/src/db/repo/accounts';
 import { type TransactionListItem, listTransactions } from '@/src/db/repo/transactions';
+import { currencySymbol } from '@/src/domain/currency';
 import { centsToYuan } from '@/src/utils/money';
 
 /** The original 更新账户余额 page, opened by tapping an account on 资产管理. */
@@ -77,7 +78,7 @@ export default function AccountScreen() {
             <View style={styles.cardRule} />
             <View style={styles.balanceRow}>
               <Text style={styles.balance} numberOfLines={1} adjustsFontSizeToFit>
-                当前余额:  ¥ {balance}
+                当前余额:  {account ? currencySymbol(account.currency) : '¥'} {balance}
               </Text>
               <Pressable
                 onPress={() =>
@@ -114,7 +115,12 @@ export default function AccountScreen() {
           </View>
         ) : (
           <View style={styles.list}>
-            <LedgerDays days={days} withYear onOpen={(t) => router.push(`/transaction/${t.id}`)} />
+            <LedgerDays
+              days={days}
+              withYear
+              currency={account?.currency}
+              onOpen={(t) => router.push(`/transaction/${t.id}`)}
+            />
           </View>
         )}
       </ScrollView>

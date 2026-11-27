@@ -1,10 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/rich/ScreenHeader';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
+import { useCurrency } from '@/components/currency/CurrencyContext';
+import { MoneySymbol } from '@/components/currency/MoneySymbol';
+import { currencyUnit } from '@/src/domain/currency';
 import { PRIMARY_GREEN, TEXT_PRIMARY } from '@/constants/Colors';
 import { RICH_NUMERAL_FONT } from '@/constants/Design';
 import { getDb } from '@/src/db/db';
@@ -17,6 +20,9 @@ const monthLabel = (month: string) => `${month.slice(5)}月`;
 
 /** The original 本月结余 page, opened from 结余 on the budget tab. */
 export default function BalanceHistoryScreen() {
+  // Every figure here is in the 统计货币.
+  const { display, displaySymbol: S } = useCurrency();
+  const U = currencyUnit(display);
   const router = useRouter();
   const styles = useScaledStyles(baseStyles, { measuredAt: 402 });
   const [history, setHistory] = useState<BalanceHistory | null>(null);
@@ -56,21 +62,28 @@ export default function BalanceHistoryScreen() {
           style={styles.amount}
           numberOfLines={1}
           adjustsFontSizeToFit
-          accessibilityLabel={history ? `本月结余 ${yuan(history.monthBalanceCents)} 元` : '本月结余'}
+          accessibilityLabel={history ? `本月结余 ${yuan(history.monthBalanceCents)} ${U}` : '本月结余'}
         >
-          ¥{history ? yuan(history.monthBalanceCents) : '—'}
+          <MoneySymbol symbol={S} />{history ? yuan(history.monthBalanceCents) : '—'}
         </Text>
-        <Text style={styles.cumulative}>累计结余 ¥ {history ? yuan(history.cumulativeCents) : '—'}</Text>
+        <Text style={styles.cumulative}>累计结余 {S} {history ? yuan(history.cumulativeCents) : '—'}</Text>
       </View>
 
       {history ? (
         <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
           {history.years.map((year) => (
             <View key={year.year}>
-              <View style={styles.yearRow} accessible accessibilityLabel={`${year.year}年，结余 ${yuan(year.balanceCents)} 元`}>
+              {/* A year opens its 年度账单 (added; the original row isn't a button). */}
+              <Pressable
+                onPress={() => router.push({ pathname: '/annual', params: { year: String(year.year) } })}
+                style={({ pressed }) => [styles.yearRow, pressed && styles.yearPressed]}
+                accessibilityRole="button"
+                accessibilityLabel={`${year.year}年，结余 ${yuan(year.balanceCents)} ${U}`}
+                accessibilityHint="查看年度账单"
+              >
                 <Text style={styles.yearLabel}>{year.year}年</Text>
-                <Text style={styles.yearTotal}>¥ {yuan(year.balanceCents)}</Text>
-              </View>
+                <Text style={styles.yearTotal}>{S} {yuan(year.balanceCents)}</Text>
+              </Pressable>
               <View style={styles.rule} />
               <View style={[styles.row, styles.headRow]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                 <View style={styles.monthCell} />
@@ -84,19 +97,19 @@ export default function BalanceHistoryScreen() {
                   <View
                     style={[styles.row, styles.monthRow]}
                     accessible
-                    accessibilityLabel={`${Number(m.month.slice(5))}月，收入 ${yuan(m.incomeCents)} 元，支出 ${yuan(m.expenseCents)} 元，结余 ${yuan(m.balanceCents)} 元`}
+                    accessibilityLabel={`${Number(m.month.slice(5))}月，收入 ${yuan(m.incomeCents)} ${U}，支出 ${yuan(m.expenseCents)} ${U}，结余 ${yuan(m.balanceCents)} ${U}`}
                   >
                     <View style={styles.monthCell}>
                       <Text style={styles.monthText}>{monthLabel(m.month)}</Text>
                     </View>
                     <Text style={[styles.cell, styles.shaded, styles.value, styles.income]} numberOfLines={1} adjustsFontSizeToFit>
-                      ¥ {yuan(m.incomeCents)}
+                      {S} {yuan(m.incomeCents)}
                     </Text>
                     <Text style={[styles.cell, styles.value, styles.expense]} numberOfLines={1} adjustsFontSizeToFit>
-                      ¥ {yuan(m.expenseCents)}
+                      {S} {yuan(m.expenseCents)}
                     </Text>
                     <Text style={[styles.cell, styles.shaded, styles.value, styles.balance]} numberOfLines={1} adjustsFontSizeToFit>
-                      ¥ {yuan(m.balanceCents)}
+                      {S} {yuan(m.balanceCents)}
                     </Text>
                   </View>
                   <View style={styles.rule} />
@@ -142,6 +155,7 @@ const baseStyles = StyleSheet.create({
     paddingLeft: 24.7,
     paddingRight: 25,
   },
+  yearPressed: { opacity: 0.7 },
   yearLabel: { fontSize: 13.5, color: '#777777' },
   yearTotal: { fontSize: 13.5, color: '#777777', fontVariant: ['tabular-nums'] },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: '#E0E0E0' },

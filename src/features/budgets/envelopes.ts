@@ -1,8 +1,10 @@
+import { type CurrencyCode, type Rates, convertCents } from '@/src/domain/currency';
 import type {
   BudgetAmountEntry,
   BudgetEnvelope,
   SavingsPlan,
   SavingsPlanProgress,
+  SavingsPlanSummary,
 } from '../../domain/types';
 
 const PERIOD_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -128,4 +130,20 @@ export function totalPlanSavingsCents(
   return plans
     .filter((plan) => plan.status !== 'cancelled' && !plan.isArchived)
     .reduce((total, plan) => total + planProgress(plan, currentPeriod).savedCents, 0);
+}
+
+/**
+ * 已攒 across plans in `to` (the 统计货币): each plan saves in its budget's currency. Shared by the
+ * 预算/计划 tab and 计划清单 so the two figures can't drift.
+ */
+export function plansSavedIn(
+  plans: readonly SavingsPlanSummary[],
+  currentPeriod: string,
+  to: CurrencyCode,
+  rates: Rates,
+): number {
+  return plans.reduce(
+    (total, p) => total + convertCents(totalPlanSavingsCents([p.plan], currentPeriod), p.currency, to, rates),
+    0,
+  );
 }

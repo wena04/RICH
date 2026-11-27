@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { migrateDb } from '../db/migrate';
 import { createAccount, listAccounts, listAccountsWithBalances, updateAccount } from '../db/repo/accounts';
-import { ACCOUNT_KINDS, BANKS, accountGroupFrom, defaultAccountName } from '../domain/accountKinds';
+import { ACCOUNT_KINDS, BANKS, KIND_SHEETS, US_ACCOUNT_KINDS, US_BANKS, US_CARDS, accountGroupFrom, defaultAccountName } from '../domain/accountKinds';
 import { ACCOUNT_GROUP } from '../domain/accounts';
 import { createTestDb } from './helpers/sqljsDb';
 
@@ -27,6 +27,22 @@ describe('account kinds', () => {
       for (const kind of kinds) assert.equal(ACCOUNT_GROUP[kind.type], group, kind.name);
     }
     for (const bank of BANKS) assert.equal(bank.type, 'bank');
+  });
+
+  it('lists US accounts in dollars under each group, with their bank and card sheets', () => {
+    for (const [group, kinds] of Object.entries(US_ACCOUNT_KINDS)) {
+      for (const kind of kinds) {
+        assert.equal(ACCOUNT_GROUP[kind.type], group, kind.name);
+        assert.equal(kind.currency, 'USD', kind.name);
+      }
+    }
+    for (const bank of US_BANKS) assert.equal(bank.type, 'bank');
+    for (const card of US_CARDS) assert.equal(card.type, 'credit');
+    assert.equal(KIND_SHEETS.us_bank, US_BANKS);
+    assert.equal(KIND_SHEETS.us_card, US_CARDS);
+    // Chinese banks and apps start in 人民币; generic kinds (现金, 其他) follow the 统计货币.
+    assert.ok(BANKS.slice(0, -1).every((b) => b.currency === 'CNY'));
+    assert.equal(ACCOUNT_KINDS['资金账户'].find((k) => k.name === '现金')?.currency, undefined);
   });
 
   it('numbers a name that is already taken', () => {

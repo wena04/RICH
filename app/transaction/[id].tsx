@@ -34,6 +34,8 @@ import {
 import { getCategoryById, getSubcategoryById } from '@/src/db/repo/categories';
 import { listAccounts } from '@/src/db/repo/accounts';
 import { deleteTransaction, deleteTransfer, getTransaction, getTransfer } from '@/src/db/repo/transactions';
+import { type CurrencyCode, currencySymbol } from '@/src/domain/currency';
+import { withBudgetAlert } from '@/src/features/budgets/alerts';
 import type { BudgetEnvelopeSummary, TransactionType } from '@/src/domain/types';
 import { centsToCurrencyString } from '@/src/utils/money';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
@@ -75,6 +77,9 @@ export default function TransactionDetailScreen() {
   const [assigning, setAssigning] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [transfer, setTransfer] = useState<TransferView | null>(null);
+  const [currency, setCurrency] = useState<CurrencyCode>('CNY');
+  // The month the record belongs to (its budget's spend is counted there).
+  const [period, setPeriod] = useState('');
 
   const load = useCallback(async () => {
     setLoaded(false);
@@ -87,11 +92,14 @@ export default function TransactionDetailScreen() {
         return;
       }
       setType(tx.type);
+      setPeriod(tx.date.slice(0, 7));
       setAmountCents(tx.amountCents);
       setNote(tx.note);
+      const accounts = await listAccounts(db);
+      // The amount is in the account's currency.
+      setCurrency(accounts.find((a) => a.id === tx.accountId)?.currency ?? 'CNY');
       const linked = tx.transferGroupId ? await getTransfer(db, tx.transferGroupId) : null;
       if (linked) {
-        const accounts = await listAccounts(db);
         const name = (accountId: string) => accounts.find((a) => a.id === accountId)?.name ?? '账户';
         setTransfer({ groupId: linked.groupId, fromName: name(linked.fromAccountId), toName: name(linked.toAccountId) });
       } else {
@@ -175,9 +183,12 @@ export default function TransactionDetailScreen() {
     setAssigning(true);
     try {
       const db = await getDb();
-      await assignTransactionToEnvelope(db, id, envelopeId);
+      // The picker's summaries are this record's month already: the "before" for 预算提醒.
+      const known = budgets.find((b) => b.envelope.id === envelopeId);
+      const alert = await withBudgetAlert(db, envelopeId, period, () => assignTransactionToEnvelope(db, id, envelopeId), known);
       setShowBudgetPicker(false);
       await load();
+      if (alert) Alert.alert(alert.title, alert.message);
     } catch (error) {
       console.error('Failed to assign budget:', error);
       Alert.alert('没有保存', '所属预算没有更新，请稍后再试。');
@@ -236,7 +247,7 @@ export default function TransactionDetailScreen() {
           <View style={styles.card}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`编辑这笔记录，金额 ¥${displayAmount}`}
+              accessibilityLabel={`编辑这笔记录，金额 ${currencySymbol(currency)}${displayAmount}`}
               style={({ pressed }) => [styles.row, pressed && styles.controlPressed]}
               onPress={onEdit}
             >
@@ -263,7 +274,7 @@ export default function TransactionDetailScreen() {
                 numberOfLines={1}
                 style={styles.amount}
               >
-                ¥ {displayAmount}
+                {currencySymbol(currency)} {displayAmount}
               </Text>
               <Image source={CHEVRON} style={styles.chevron} accessible={false} />
             </Pressable>

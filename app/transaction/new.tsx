@@ -48,9 +48,12 @@ import { sortCategoriesForDisplay } from "@/src/domain/categories";
 import { formatIsoDateCN, isIsoDate, isoDateToday } from "@/src/utils/date";
 import { RICH_NUMERAL_FONT, composerHeaderTuck } from "@/constants/Design";
 import { centsToYuan } from "@/src/utils/money";
+import { currencySymbol } from "@/src/domain/currency";
+import { withBudgetAlert } from "@/src/features/budgets/alerts";
 import { newId } from "@/src/utils/id";
 import { RichChevron } from '@/components/rich/RichChevron';
 import { useLayoutScale } from '@/components/rich/useScaledStyles';
+import { MoneySymbol } from "@/components/currency/MoneySymbol";
 
 export default function NewTransactionScreen() {
   const insets = useSafeAreaInsets();
@@ -214,6 +217,8 @@ export default function NewTransactionScreen() {
   }
 
   const selectedAccount = accounts.find((account) => account.id === accountId) ?? null;
+  // The amount is in the chosen account's currency.
+  const amountSymbol = currencySymbol(selectedAccount?.currency ?? "CNY");
 
   const selectedCategory = useMemo(
     () => categories.find((category) => category.id === selectedCategoryId) ?? null,
@@ -306,10 +311,15 @@ export default function NewTransactionScreen() {
         subcategoryId,
         note: note.trim() ? note.trim().slice(0, 100) : null,
       };
-      if (editing) await updateTransaction(db, { ...editing, ...fields });
-      else await createTransaction(db, { id: newId("txn"), ...fields });
+      let alert: { title: string; message: string } | null = null;
+      if (editing) {
+        // An edit can push the expense's budget past 80% or over (预算提醒).
+        const envelopeId = type === "expense" ? editing.budgetEnvelopeId : null;
+        alert = await withBudgetAlert(db, envelopeId, date.slice(0, 7), () => updateTransaction(db, { ...editing, ...fields }));
+      } else await createTransaction(db, { id: newId("txn"), ...fields });
 
       router.back();
+      if (alert) Alert.alert(alert.title, alert.message);
     } catch (e) {
       console.error("Failed to save transaction:", e);
       Alert.alert('没有保存', e instanceof Error ? e.message : '请检查金额、分类和账户。');
@@ -443,12 +453,12 @@ export default function NewTransactionScreen() {
       {/* Amount display */}
       <View style={[styles.amountContainer, g.amountContainer]}>
         <View style={styles.amountLine}>
-          <Text style={[styles.amountText, g.amountText]}>¥{amountStr === "0" && !pendingOp ? "" : amountStr}</Text>
+          <Text style={[styles.amountText, g.amountText]}><MoneySymbol symbol={amountSymbol} />{amountStr === "0" && !pendingOp ? "" : amountStr}</Text>
           <View style={[styles.cursor, g.cursor]} />
         </View>
         {pendingOp && pendingValue != null ? (
           <Text style={styles.pendingText}>
-            ¥{centsToYuan(Math.round(pendingValue * 100))} {pendingOp} 当前输入
+            {amountSymbol}{centsToYuan(Math.round(pendingValue * 100))} {pendingOp} 当前输入
           </Text>
         ) : null}
       </View>
@@ -706,7 +716,7 @@ export default function NewTransactionScreen() {
                     </View>
                     <Text style={styles.accountSheetName}>{acc.name}</Text>
                     <Text style={styles.accountSheetBal}>
-                      ¥ {centsToYuan(acc.balanceCents)}
+                      {currencySymbol(acc.currency)} {centsToYuan(acc.balanceCents)}
                     </Text>
                   </Pressable>
                 ))}

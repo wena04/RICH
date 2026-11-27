@@ -13,6 +13,8 @@ import { RICH_NUMERAL_FONT } from '@/constants/Design';
 import type { MonthlyTotalsRow } from '@/src/features/charts/aggregations';
 import { compactYuan, monthTick, monthTitle } from '@/src/features/charts/labels';
 import { centsToYuan } from '@/src/utils/money';
+import { MoneySymbol } from '@/components/currency/MoneySymbol';
+import { type CurrencyCode, currencySymbol, currencyUnit } from '@/src/domain/currency';
 
 type Kind = 'expense' | 'income';
 
@@ -23,6 +25,8 @@ type Props = {
   onSelect: (month: string) => void;
   width: number;
   plotHeight?: number;
+  /** The totals' currency (the 统计货币). */
+  currency?: CurrencyCode;
 };
 
 const KIND_LABEL: Record<Kind, string> = { expense: '支出', income: '收入' };
@@ -31,8 +35,8 @@ function valueOf(row: MonthlyTotalsRow, kind: Kind) {
   return kind === 'expense' ? row.expenseCents : row.incomeCents;
 }
 
-function signedYuan(cents: number) {
-  return cents < 0 ? `−¥${centsToYuan(-cents)}` : `¥${centsToYuan(cents)}`;
+function signedYuan(cents: number, symbol: string) {
+  return cents < 0 ? `−${symbol}${centsToYuan(-cents)}` : `${symbol}${centsToYuan(cents)}`;
 }
 
 /**
@@ -41,7 +45,8 @@ function signedYuan(cents: number) {
  * crosshair and updates the readout above it; releasing, tapping, or VoiceOver's adjust gesture
  * selects that month.
  */
-export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plotHeight = 112 }: Props) {
+export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plotHeight = 112, currency = 'CNY' }: Props) {
+  const symbol = currencySymbol(currency);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const plotRef = useRef<View>(null);
   const plotX = useRef(0);
@@ -99,13 +104,13 @@ export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plo
           {KIND_LABEL[kind]}
         </Text>
         <Text style={styles.readoutValue} numberOfLines={1} adjustsFontSizeToFit>
-          ¥{centsToYuan(shownValue)}
+          <MoneySymbol symbol={symbol} />{centsToYuan(shownValue)}
         </Text>
         <Text style={styles.readoutMeta} numberOfLines={1}>
-          {kind === 'expense' ? '收入' : '支出'} ¥
+          {kind === 'expense' ? '收入' : '支出'} {symbol}
           {centsToYuan(kind === 'expense' ? shown.incomeCents : shown.expenseCents)}
           {'  ·  '}结余{' '}
-          <Text style={net < 0 ? undefined : styles.readoutPositive}>{signedYuan(net)}</Text>
+          <Text style={net < 0 ? undefined : styles.readoutPositive}>{signedYuan(net, symbol)}</Text>
         </Text>
       </View>
 
@@ -131,7 +136,7 @@ export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plo
         accessibilityValue={{
           text: `${monthTitle(data[selectedIndex >= 0 ? selectedIndex : count - 1].month)}，${KIND_LABEL[kind]} ${centsToYuan(
             valueOf(data[selectedIndex >= 0 ? selectedIndex : count - 1], kind),
-          )} 元`,
+          )} ${currencyUnit(currency)}`,
         }}
         aria-valuenow={(selectedIndex >= 0 ? selectedIndex : count - 1) + 1}
         aria-valuemin={1}
@@ -149,9 +154,10 @@ export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plo
             return (
               <View key={row.month} style={[styles.slot, { width: slot }]}>
                 {active ? <View style={styles.crosshair} /> : null}
-                {selected && value > 0 ? (
+                {/* Narrow columns (a year's 12) leave the value to the readout above. */}
+                {selected && value > 0 && slot >= 40 ? (
                   <Text style={styles.barLabel} numberOfLines={1}>
-                    {compactYuan(value)}
+                    {compactYuan(value, symbol)}
                   </Text>
                 ) : null}
                 <View

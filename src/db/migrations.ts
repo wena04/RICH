@@ -406,4 +406,77 @@ export const migrations: Migration[] = [
     version: 12,
     statements: [`ALTER TABLE accounts ADD COLUMN icon TEXT;`],
   },
+  {
+    // Currencies. Each account (and each budget, whose plans follow it) keeps amounts in its own
+    // currency; earlier rows are 人民币. `currency_rates` holds 人民币 millionths per unit, typed in by
+    // the person (defaults are rough rates). `transactions_converted` adds every record's amount in
+    // 人民币 cents (`base_cents`, REAL) and in the chosen 统计货币 (`display_cents`, app_meta
+    // display_currency), plus its account's rate (`rate_micros`), for totals across accounts.
+    // Totals round each record (src/db/repo/currency.ts sumCents), as the UI's convertCents does.
+    version: 13,
+    statements: [
+      `ALTER TABLE accounts ADD COLUMN currency TEXT NOT NULL DEFAULT 'CNY' CHECK (length(currency) = 3);`,
+      `ALTER TABLE budget_envelopes ADD COLUMN currency TEXT NOT NULL DEFAULT 'CNY' CHECK (length(currency) = 3);`,
+      `
+      CREATE TABLE IF NOT EXISTS currency_rates (
+        code TEXT PRIMARY KEY CHECK (length(code) = 3),
+        cny_micros INTEGER NOT NULL CHECK (cny_micros > 0),
+        updated_at TEXT
+      );
+      `,
+      `
+      INSERT OR IGNORE INTO currency_rates (code, cny_micros) VALUES
+        ('CNY', 1000000), ('USD', 7100000), ('HKD', 910000),
+        ('EUR', 8300000), ('GBP', 9500000), ('CAD', 5100000);
+      `,
+      `
+      CREATE VIEW IF NOT EXISTS transactions_converted AS
+      SELECT t.*,
+        a.currency AS currency,
+        COALESCE(ra.cny_micros, 1000000) AS rate_micros,
+        t.amount_cents * COALESCE(ra.cny_micros, 1000000) / 1000000.0 AS base_cents,
+        t.amount_cents * COALESCE(ra.cny_micros, 1000000) * 1.0 / COALESCE(
+          (SELECT rd.cny_micros FROM currency_rates rd
+           WHERE rd.code = COALESCE((SELECT value FROM app_meta WHERE key = 'display_currency'), 'CNY')),
+          1000000) AS display_cents
+      FROM transactions t
+      JOIN accounts a ON a.id = t.account_id
+      LEFT JOIN currency_rates ra ON ra.code = a.currency;
+      `,
+    ],
+  },
+  {
+    // 周期记账: a rule makes the same expense or income every week, month or year from its start
+    // date (src/features/recurring/schedule.ts). `next_index` is the next occurrence to make. Each
+    // record it made keeps `recurring_rule_id`; the unique index keeps one record per rule and date,
+    // so a rerun never doubles one. Deleting a rule keeps its records.
+    version: 14,
+    statements: [
+      `
+      CREATE TABLE IF NOT EXISTS recurring_rules (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL CHECK (type IN ('expense', 'income')),
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+        account_id TEXT NOT NULL,
+        category_id TEXT NOT NULL,
+        subcategory_id TEXT,
+        note TEXT CHECK (note IS NULL OR length(note) <= 100),
+        frequency TEXT NOT NULL CHECK (frequency IN ('weekly', 'monthly', 'yearly')),
+        start_date TEXT NOT NULL,
+        next_index INTEGER NOT NULL DEFAULT 0 CHECK (next_index >= 0),
+        is_paused INTEGER NOT NULL DEFAULT 0 CHECK (is_paused IN (0, 1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE RESTRICT,
+        FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT,
+        FOREIGN KEY (subcategory_id) REFERENCES subcategories(id) ON DELETE RESTRICT
+      );
+      `,
+      `ALTER TABLE transactions ADD COLUMN recurring_rule_id TEXT REFERENCES recurring_rules(id) ON DELETE SET NULL;`,
+      `
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_recurring_date
+      ON transactions(recurring_rule_id, date) WHERE recurring_rule_id IS NOT NULL;
+      `,
+    ],
+  },
 ];

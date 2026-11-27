@@ -1,4 +1,5 @@
 import type { AppDb } from '@/src/db/db';
+import { sumCents } from '@/src/db/repo/currency';
 import { addMonths } from '@/src/utils/month';
 
 export type BalanceMonth = { month: string; incomeCents: number; expenseCents: number; balanceCents: number };
@@ -46,9 +47,9 @@ export function buildBalanceHistory(rows: readonly MonthTotals[], thisMonth: str
 export async function getMonthTotalsAllTime(db: AppDb): Promise<MonthTotals[]> {
   const rows = await db.getAllAsync<{ ym: string; income_cents: number | null; expense_cents: number | null }>(
     `SELECT substr(date, 1, 7) AS ym,
-            SUM(CASE WHEN type = 'income' THEN amount_cents ELSE 0 END) AS income_cents,
-            SUM(CASE WHEN type = 'expense' THEN amount_cents ELSE 0 END) AS expense_cents
-     FROM transactions
+            ${sumCents("CASE WHEN type = 'income' THEN display_cents ELSE 0 END")} AS income_cents,
+            ${sumCents("CASE WHEN type = 'expense' THEN display_cents ELSE 0 END")} AS expense_cents
+     FROM transactions_converted
      WHERE type IN ('income', 'expense')
      GROUP BY ym
      ORDER BY ym ASC`,

@@ -34,6 +34,7 @@ import {
 import { RICH_RADIUS, RICH_SIZE, RICH_SPACING, RICH_TYPE } from '@/constants/Design';
 import { getDb } from '@/src/db/db';
 import { listAccounts } from '@/src/db/repo/accounts';
+import { currencySymbol } from '@/src/domain/currency';
 import { listAllSubcategories, listCategories } from '@/src/db/repo/categories';
 import { deleteTransaction, getTransaction, updateTransaction } from '@/src/db/repo/transactions';
 import { sortCategoriesForDisplay } from '@/src/domain/categories';
@@ -286,7 +287,7 @@ export default function EditTransactionScreen() {
             </Pressable>
           </View>
           <View style={styles.amountLine}>
-            <Text style={styles.currency}>¥</Text>
+            <Text style={styles.currency}>{currencySymbol(accounts.find((account) => account.id === accountId)?.currency ?? 'CNY')}</Text>
             <TextInput
               accessibilityLabel="金额"
               autoFocus={false}

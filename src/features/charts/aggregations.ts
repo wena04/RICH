@@ -1,4 +1,5 @@
 import type { AppDb } from '@/src/db/db';
+import { sumCents } from '@/src/db/repo/currency';
 
 import { addMonths, monthStartIso, nextMonth } from '@/src/utils/month';
 
@@ -27,9 +28,9 @@ export async function getMonthlyTotals(
     `
     SELECT
       substr(t.date, 1, 7) AS ym,
-      SUM(CASE WHEN t.type = 'expense' THEN t.amount_cents ELSE 0 END) AS expense_cents,
-      SUM(CASE WHEN t.type = 'income' THEN t.amount_cents ELSE 0 END) AS income_cents
-    FROM transactions t
+      ${sumCents("CASE WHEN t.type = 'expense' THEN t.display_cents ELSE 0 END")} AS expense_cents,
+      ${sumCents("CASE WHEN t.type = 'income' THEN t.display_cents ELSE 0 END")} AS income_cents
+    FROM transactions_converted t
     WHERE
       t.type IN ('expense','income')
       AND t.date >= ?

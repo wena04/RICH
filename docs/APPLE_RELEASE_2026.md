@@ -32,7 +32,7 @@ The current playground is well positioned around **privacy, student agency, and 
 | Focused three-minute story | Strong: Welcome → Ledger → `Food › Coffee` entry → live child-budget allocation |
 | Technical accomplishment | Good for the scope: connected state, custom amount flow, hierarchical allocation, adaptive SwiftUI, VoiceOver semantics |
 | Creativity/social impact | Promising, but the applicant's genuine personal/community reason must carry the written response |
-| Offline/English/size | Passes static checks; source is small and has no network dependency |
+| Offline/English/size | Passes static checks; works offline. Its only network request is the optional daily exchange-rate fetch (public data, no personal data) — declare it in the privacy answers |
 | Authorship and AI disclosure | High-risk unless the student reviews, understands, substantially owns, and fully discloses the Codex-assisted revision |
 | Required Apple runtime test | Not done here because this Mac has Command Line Tools rather than full Xcode/Swift Playground |
 

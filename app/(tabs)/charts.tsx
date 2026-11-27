@@ -24,11 +24,13 @@ import { getBudgetTabSummary, reorderEnvelopes } from '@/src/db/repo/envelopes';
 import type { BudgetEnvelopeSummary, BudgetTabSummary } from '@/src/domain/types';
 import { envelopeUsedPercent } from '@/src/features/budgets/envelopeForm';
 import { centsToYuan } from '@/src/utils/money';
+import { currencySymbol, currencyUnit, formatMoney } from '@/src/domain/currency';
 import { currentMonth } from '@/src/utils/month';
 import { RichChevron } from '@/components/rich/RichChevron';
 import { SortableList } from '@/components/rich/SortableList';
 import { KIND_BADGE, budgetProgressColor } from '@/components/budget/budgetVisuals';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
+import { useDataChanged } from '@/src/platform/dataEvents';
 
 function monthLabel(period: string): string {
   const [year, month] = period.split('-');
@@ -63,6 +65,8 @@ function EnvelopeRow({
   const { envelope, amountCents, availableCents, frozenCents, spentCents, remainingCents } = summary;
   const percent = envelopeUsedPercent(spentCents, availableCents);
   const kindLabel = envelope.kind === 'monthly' ? '月度预算' : '专项预算';
+  // Each budget is in its own currency.
+  const sym = currencySymbol(envelope.currency);
   return (
     <Pressable
       onPress={onPress}
@@ -70,8 +74,8 @@ function EnvelopeRow({
       accessibilityRole="button"
       accessibilityLabel={`${envelope.name}，${kindLabel}，${
         remainingCents >= 0
-          ? `剩余 ${centsToYuan(remainingCents)} 元`
-          : `超支 ${centsToYuan(-remainingCents)} 元`
+          ? `剩余 ${formatMoney(remainingCents, envelope.currency)}`
+          : `超支 ${formatMoney(-remainingCents, envelope.currency)}`
       }`}
       accessibilityHint="查看预算明细"
     >
@@ -84,7 +88,7 @@ function EnvelopeRow({
             {envelope.name}
           </Text>
           <Image source={KIND_BADGE[envelope.kind]} style={styles.kindBadge} accessible={false} />
-          <Text style={styles.envelopeAmount}>¥{centsToYuan(amountCents)}</Text>
+          <Text style={styles.envelopeAmount}>{sym}{centsToYuan(amountCents)}</Text>
         </View>
         <Text style={styles.envelopeDescription} numberOfLines={1}>
           {envelope.description || (envelope.kind === 'monthly' ? '每月重新开始' : '一次性专项额度')}
@@ -97,13 +101,13 @@ function EnvelopeRow({
         />
         <View style={styles.envelopeMeta}>
           <Text style={styles.metaText}>
-            {envelope.kind === 'monthly' ? '本月已用' : '累计已用'} ¥{centsToYuan(spentCents)}
-            {frozenCents > 0 ? `  ·  冻结 ¥${centsToYuan(frozenCents)}` : ''}
+            {envelope.kind === 'monthly' ? '本月已用' : '累计已用'} {sym}{centsToYuan(spentCents)}
+            {frozenCents > 0 ? `  ·  冻结 ${sym}${centsToYuan(frozenCents)}` : ''}
           </Text>
           <Text style={[styles.metaText, remainingCents < 0 && styles.overText]}>
             {remainingCents >= 0
-              ? `剩余 ¥${centsToYuan(remainingCents)}`
-              : `超支 ¥${centsToYuan(-remainingCents)}`}
+              ? `剩余 ${sym}${centsToYuan(remainingCents)}`
+              : `超支 ${sym}${centsToYuan(-remainingCents)}`}
           </Text>
         </View>
       </View>
@@ -167,6 +171,8 @@ export default function BudgetScreen() {
   const router = useRouter();
   const [month] = useState(currentMonth());
   const [summary, setSummary] = useState<BudgetTabSummary | null>(null);
+  const displaySymbol = currencySymbol(summary?.displayCurrency ?? 'CNY');
+  const displayUnit = currencyUnit(summary?.displayCurrency ?? 'CNY');
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const loadRequestRef = useRef(0);
   const [sortOrder, setSortOrder] = useState<BudgetEnvelopeSummary[] | null>(null);
@@ -199,6 +205,8 @@ export default function BudgetScreen() {
       };
     }, [refresh]),
   );
+  // 周期记账 records made when the app came back to the foreground.
+  useDataChanged(() => void refresh());
 
   const envelopes = summary?.envelopes ?? [];
   const ready = loadState === 'ready' && summary;
@@ -258,7 +266,7 @@ export default function BudgetScreen() {
           style={({ pressed }) => [styles.summaryLeft, pressed && styles.pressed]}
           onPress={() => router.push('/budget/plans')}
           accessibilityRole="button"
-          accessibilityLabel={`计划清单，已攒 ${ready ? centsToYuan(summary.plansSavedCents) : '—'} 元`}
+          accessibilityLabel={`计划清单，已攒 ${ready ? centsToYuan(summary.plansSavedCents) : '—'} ${displayUnit}`}
         >
           <Text style={styles.planLabel}>计划清单</Text>
           {ready && summary.plans.length ? (
@@ -267,7 +275,7 @@ export default function BudgetScreen() {
             </Text>
           ) : null}
           <Text style={styles.planAmount}>
-            ¥ {ready ? centsToYuan(summary.plansSavedCents) : '—'}
+            {displaySymbol} {ready ? centsToYuan(summary.plansSavedCents) : '—'}
           </Text>
         </Pressable>
         <View style={styles.summaryRight}>
@@ -276,11 +284,11 @@ export default function BudgetScreen() {
             style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
             onPress={() => router.push('/budget/balance')}
             accessibilityRole="button"
-            accessibilityLabel={`结余 ${ready ? centsToYuan(summary.balanceCents) : ''} 元，查看每月结余`}
+            accessibilityLabel={`结余 ${ready ? centsToYuan(summary.balanceCents) : ''} ${displayUnit}，查看每月结余`}
           >
             <Text style={styles.summaryKey}>结余</Text>
             <Text style={styles.summaryValue}>
-              ¥ {ready ? centsToYuan(summary.balanceCents).replace('-', '−') : '—'}
+              {displaySymbol} {ready ? centsToYuan(summary.balanceCents).replace('-', '−') : '—'}
             </Text>
           </Pressable>
           <Pressable

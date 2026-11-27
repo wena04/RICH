@@ -24,6 +24,7 @@ import { createTransaction } from "@/src/db/repo/transactions";
 import { isoDateToday } from "@/src/utils/date";
 import { newId } from "@/src/utils/id";
 import { centsToYuan, parseCurrencyToCents } from "@/src/utils/money";
+import { currencySymbol, currencyUnit } from "@/src/domain/currency";
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
 
 export default function AdjustBalanceScreen() {
@@ -39,6 +40,9 @@ export default function AdjustBalanceScreen() {
   const [touched, setTouched] = useState(false);
   // A credit account (花呗, a credit card) owes money, so a new amount typed for it stays negative.
   const [credit, setCredit] = useState(false);
+  // Amounts are in the account's currency.
+  const [symbol, setSymbol] = useState("¥");
+  const [unit, setUnit] = useState("元");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -47,7 +51,10 @@ export default function AdjustBalanceScreen() {
       try {
         const db = await getDb();
         const [bal, accounts] = await Promise.all([getAccountBalance(db, accountId), listAccounts(db)]);
-        setCredit(accounts.find((a) => a.id === accountId)?.type === "credit");
+        const account = accounts.find((a) => a.id === accountId);
+        setCredit(account?.type === "credit");
+        setSymbol(currencySymbol(account?.currency ?? "CNY"));
+        setUnit(currencyUnit(account?.currency ?? "CNY"));
         setCurrentCents(bal);
         setTargetStr(centsToYuan(bal));
       } catch (error) {
@@ -133,33 +140,33 @@ export default function AdjustBalanceScreen() {
         <View style={styles.row}>
           <Text style={styles.rowLabel}>当前余额</Text>
           <Text
-            accessibilityLabel={`当前余额 ${currentCents == null ? "正在读取" : `${centsToYuan(currentCents)} 元`}`}
+            accessibilityLabel={`当前余额 ${currentCents == null ? "正在读取" : `${centsToYuan(currentCents)} ${unit}`}`}
             adjustsFontSizeToFit
             minimumFontScale={0.7}
             numberOfLines={1}
             style={styles.rowValue}
           >
-            ¥{currentCents == null ? "..." : centsToYuan(currentCents)}
+            {symbol}{currentCents == null ? "..." : centsToYuan(currentCents)}
           </Text>
         </View>
 
         <View style={styles.row}>
           <Text style={styles.rowLabel}>调整后余额</Text>
           <Text
-            accessibilityLabel={`调整后余额 ${targetStr} 元`}
+            accessibilityLabel={`调整后余额 ${targetStr} ${unit}`}
             adjustsFontSizeToFit
             minimumFontScale={0.7}
             numberOfLines={1}
             style={[styles.rowValue, styles.targetValue]}
           >
-            ¥{targetStr}
+            {symbol}{targetStr}
             <Text style={styles.cursor}>|</Text>
           </Text>
         </View>
 
         {deltaCents != null && deltaCents !== 0 && (
           <Text style={styles.delta}>
-            {deltaCents > 0 ? "余额将增加" : "余额将减少"} ¥
+            {deltaCents > 0 ? "余额将增加" : "余额将减少"} {symbol}
             {centsToYuan(Math.abs(deltaCents))}
           </Text>
         )}

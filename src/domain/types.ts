@@ -1,3 +1,5 @@
+import type { CurrencyCode } from './currency';
+
 export type TransactionType = 'expense' | 'income' | 'balance_adjustment';
 
 export type AccountType = 'cash' | 'bank' | 'credit' | 'stored_value' | 'investment';
@@ -10,6 +12,8 @@ export type Account = {
   type: AccountType;
   /** The original account kind's artwork (`src/domain/accountKinds.ts`); null → drawn by type. */
   icon?: string | null;
+  /** Its records' currency (migration v13). */
+  currency: CurrencyCode;
 };
 
 export type Category = {
@@ -45,6 +49,8 @@ export type BudgetEnvelope = {
   firstPeriodAmountCents: number | null; // monthly only: override for the first month
   isArchived: boolean;
   sortIndex: number;
+  /** Its amounts, spend, and its plans' amounts are in this currency (migration v13). */
+  currency: CurrencyCode;
 };
 
 export type BudgetAmountEntry = {
@@ -92,12 +98,16 @@ export type SavingsPlanProgress = {
 export type SavingsPlanSummary = {
   plan: SavingsPlan;
   sourceEnvelopeName: string;
+  /** Its source budget's currency: the plan's amounts are in it. */
+  currency: CurrencyCode;
   progress: SavingsPlanProgress;
   currentFreezeCents: number;
 };
 
 export type BudgetTabSummary = {
   period: string;
+  /** The 统计货币 that 结余 and the 计划清单 total are in. */
+  displayCurrency: CurrencyCode;
   balanceCents: number; // 结余: this month's income minus expenses
   plansSavedCents: number; // 计划清单 total
   envelopes: BudgetEnvelopeSummary[];

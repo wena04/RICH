@@ -27,12 +27,16 @@ import { DatePickerModal } from "@/components/DatePickerModal";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountIcon, DashedDivider, MoneyNumpad } from "@/components/rich";
 import { getDb } from "@/src/db/db";
+import { useCurrency } from "@/components/currency/CurrencyContext";
+import { backspaceAmount, pressAmountKey } from "@/src/utils/amountInput";
 import { listAccounts } from "@/src/db/repo/accounts";
+import { currencySymbol, currencyUnit } from "@/src/domain/currency";
 import { createTransfer, getTransfer, updateTransfer } from "@/src/db/repo/transactions";
 import type { Account } from "@/src/domain/types";
 import { formatIsoDateCN, isoDateToday } from "@/src/utils/date";
 import { centsToCurrencyString, centsToYuan } from "@/src/utils/money";
 import { useLayoutScale, useScaledStyles } from '@/components/rich/useScaledStyles';
+import { MoneySymbol } from "@/components/currency/MoneySymbol";
 
 /** The note written when the person leaves 添加备注 empty. */
 function autoMemo(fromName: string | null, toName: string | null) {
@@ -59,6 +63,11 @@ export default function TransferScreen() {
   const [pendingValue, setPendingValue] = useState<number | null>(null);
   const [pendingOp, setPendingOp] = useState<"+" | "-" | null>(null);
   const [noteFocused, setNoteFocused] = useState(false);
+  // Between currencies: what arrived, typed in (null = estimated from the rate), and whether the
+  // keypad is typing it.
+  const [toAmountStr, setToAmountStr] = useState<string | null>(null);
+  const [editingIn, setEditingIn] = useState(false);
+  const { convert, rates } = useCurrency();
 
   useEffect(() => {
     (async () => {
@@ -74,7 +83,14 @@ export default function TransferScreen() {
       }
       const name = (id: string) => list.find((a) => a.id === id)?.name ?? null;
       const cents = transfer.amountCents;
-      setAmountStr(cents % 100 === 0 ? String(cents / 100) : centsToCurrencyString(cents));
+      const text = (c: number) => (c % 100 === 0 ? String(c / 100) : centsToCurrencyString(c));
+      setAmountStr(text(cents));
+      // Between currencies, keep what arrived as typed (even if it equals the amount sent, e.g. an
+      // account relabelled after the transfer) so saving never re-estimates it at today's rate.
+      const currencyOf = (id: string) => list.find((a) => a.id === id)?.currency;
+      if (transfer.toAmountCents != null && currencyOf(transfer.fromAccountId) !== currencyOf(transfer.toAccountId)) {
+        setToAmountStr(text(transfer.toAmountCents));
+      }
       setFromId(transfer.fromAccountId);
       setToId(transfer.toAccountId);
       setDate(transfer.date);
@@ -87,16 +103,28 @@ export default function TransferScreen() {
   const nameOf = (id: string | null) =>
     accounts.find((a) => a.id === id)?.name ?? null;
 
+  const fromAccount = accounts.find((a) => a.id === fromId) ?? null;
+  const toAccount = accounts.find((a) => a.id === toId) ?? null;
+  const crossCurrency = !!fromAccount && !!toAccount && fromAccount.currency !== toAccount.currency;
+  // Back in one currency, the arrival is the amount sent again.
+  useEffect(() => {
+    if (!crossCurrency) {
+      setEditingIn(false);
+      setToAmountStr(null);
+    }
+  }, [crossCurrency]);
+
+  // The shared keypad rules (src/utils/amountInput.ts); "0" here is what they call "".
+  const typed = (current: string, n: string) => pressAmountKey(current === "0" ? "" : current, n) || "0";
+  const erased = (current: string) => backspaceAmount(current === "0" ? "" : current) || "0";
   const press = (n: string) => {
-    if (n !== "." && amountStr.replace(".", "").length >= 9) return;
-    if (amountStr === "0" && n !== ".") setAmountStr(n);
-    else if (n === "." && amountStr.includes(".")) return;
-    else if (amountStr.includes(".") && amountStr.split(".")[1]?.length >= 2)
-      return;
-    else setAmountStr(amountStr + n);
+    if (editingIn) setToAmountStr((current) => typed(current ?? "0", n));
+    else setAmountStr(typed(amountStr, n));
   };
-  const backspace = () =>
-    setAmountStr(amountStr.length <= 1 ? "0" : amountStr.slice(0, -1));
+  const backspace = () => {
+    if (editingIn) setToAmountStr((current) => erased(current ?? "0"));
+    else setAmountStr(erased(amountStr));
+  };
 
   function evaluate(current: number): number {
     if (pendingValue == null || !pendingOp) return current;
@@ -104,6 +132,7 @@ export default function TransferScreen() {
   }
 
   function handleOperator(operator: "+" | "-") {
+    if (editingIn) return; // + and − apply to the amount sent
     setPendingValue(evaluate(parseFloat(amountStr) || 0));
     setPendingOp(operator);
     setAmountStr("0");
@@ -118,6 +147,11 @@ export default function TransferScreen() {
       return;
     }
     if (cents <= 0 || !fromId || !toId || fromId === toId) return;
+    const arrived = crossCurrency ? arrivalCents(cents) : cents;
+    if (!Number.isSafeInteger(arrived) || arrived <= 0) {
+      Alert.alert('检查金额', '请填写到账金额。');
+      return;
+    }
     setSaving(true);
     try {
       const db = await getDb();
@@ -126,7 +160,7 @@ export default function TransferScreen() {
       const memo = note.trim() ? note.trim().slice(0, 100) : autoMemo(fromName, toName);
       // Both sides commit together (one SQLite transaction) and share a transfer group, so an
       // interrupted transfer never leaves one account wrong and edits/deletes move both sides.
-      const input = { fromAccountId: fromId, toAccountId: toId, amountCents: cents, date, note: memo };
+      const input = { fromAccountId: fromId, toAccountId: toId, amountCents: cents, toAmountCents: arrived, date, note: memo };
       if (groupId) await updateTransfer(db, groupId, input);
       else await createTransfer(db, input);
       router.back();
@@ -138,7 +172,19 @@ export default function TransferScreen() {
     }
   }
 
+  /** What reaches the destination: typed in, or `sentCents` at the rate. */
+  function arrivalCents(sentCents: number): number {
+    if (!fromAccount || !toAccount) return sentCents;
+    if (toAmountStr != null) return Math.round((parseFloat(toAmountStr) || 0) * 100);
+    return convert(sentCents, fromAccount.currency, toAccount.currency);
+  }
+
   const evaluatedAmount = evaluate(parseFloat(amountStr) || 0);
+  const fromSymbol = currencySymbol(fromAccount?.currency ?? "CNY");
+  const toSymbol = currencySymbol(toAccount?.currency ?? "CNY");
+  const arrival = crossCurrency ? arrivalCents(Math.round(evaluatedAmount * 100)) : 0;
+  const unitRate =
+    fromAccount && toAccount ? rates[fromAccount.currency] / rates[toAccount.currency] : 1;
   const canConfirm = Boolean(
     Number.isFinite(evaluatedAmount) &&
     Number.isSafeInteger(Math.round(evaluatedAmount * 100)) &&
@@ -258,19 +304,20 @@ export default function TransferScreen() {
         <View style={styles.amountBox}>
           <View style={styles.amountLine}>
           <Text
-            accessibilityLabel={`转账金额 ${amountStr} 元`}
+            accessibilityLabel={`转账金额 ${amountStr} ${currencyUnit(fromAccount?.currency ?? "CNY")}`}
             adjustsFontSizeToFit
             minimumFontScale={0.65}
             numberOfLines={1}
             style={[styles.amount, { fontSize: Math.round(35 * k * 100) / 100 }]}
           >
-            ¥{amountStr === "0" && !pendingOp ? "" : amountStr}
+            <MoneySymbol symbol={fromSymbol} />
+            {amountStr === "0" && !pendingOp ? "" : amountStr}
           </Text>
           <View style={styles.cursor} />
           </View>
           {pendingOp && pendingValue != null ? (
             <Text style={styles.pendingText}>
-              ¥{centsToYuan(Math.round(pendingValue * 100))} {pendingOp} 当前输入
+              {fromSymbol}{centsToYuan(Math.round(pendingValue * 100))} {pendingOp} 当前输入
             </Text>
           ) : null}
         </View>
@@ -293,6 +340,40 @@ export default function TransferScreen() {
             />
           </View>
           <Selector which="to" />
+          {crossCurrency && fromAccount && toAccount ? (
+            <Pressable
+              onPress={() => {
+                if (editingIn) {
+                  // Left without typing: back to the estimate.
+                  if (!toAmountStr || toAmountStr === "0") setToAmountStr(null);
+                  setEditingIn(false);
+                } else {
+                  if (toAmountStr == null) setToAmountStr("0");
+                  setEditingIn(true);
+                }
+              }}
+              style={({ pressed }) => [styles.arrival, editingIn && styles.arrivalActive, pressed && styles.arrivalPressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`到账金额 ${toSymbol}${centsToYuan(arrival)}`}
+              accessibilityHint={editingIn ? "用键盘输入实际到账金额，再点一次回到转出金额" : "点按后输入实际到账金额"}
+            >
+              <View style={styles.arrivalTop}>
+                <Text style={styles.arrivalLabel}>到账金额</Text>
+                <Text style={styles.arrivalValue} numberOfLines={1}>
+                  {toSymbol}
+                  {editingIn ? toAmountStr ?? "0" : centsToYuan(arrival)}
+                </Text>
+                {editingIn ? <View style={styles.arrivalCursor} /> : null}
+              </View>
+              <Text style={styles.arrivalHint}>
+                {toAmountStr == null
+                  ? `按 1 ${fromAccount.currency} = ${unitRate.toFixed(4)} ${toAccount.currency} 估算，点按填写实际到账`
+                  : editingIn
+                    ? "正在填写实际到账金额，再点一次回到转出金额"
+                    : "已填写实际到账金额"}
+              </Text>
+            </Pressable>
+          ) : null}
         </ScrollView>
 
         <View style={styles.pad}>
@@ -454,6 +535,14 @@ const baseStyles = StyleSheet.create({
   selLabel: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: "500", color: "#000000" },
   selLabelActive: { color: TEXT_PRIMARY, fontWeight: "600" },
   arrow: { alignItems: "center", paddingVertical: 15.15 },
+  arrival: { marginTop: 14, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 3, backgroundColor: "#F7F7F7" },
+  arrivalActive: { backgroundColor: "#EAFBF5" },
+  arrivalPressed: { opacity: 0.8 },
+  arrivalTop: { flexDirection: "row", alignItems: "center" },
+  arrivalLabel: { flex: 1, fontSize: 14, color: "#777777" },
+  arrivalValue: { fontSize: 17, color: TEXT_PRIMARY, fontVariant: ["tabular-nums"] },
+  arrivalCursor: { width: 1.5, height: 18, marginLeft: 2, backgroundColor: PRIMARY_GREEN },
+  arrivalHint: { marginTop: 4, fontSize: 12, color: "#999999" },
   dropdown: {
     marginTop: RICH_SPACING.xxs,
     marginHorizontal: RICH_SPACING.xs,

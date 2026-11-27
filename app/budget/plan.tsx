@@ -48,6 +48,8 @@ import {
   validatePlanForm,
 } from '@/src/features/budgets/planForm';
 import { centsToYuan, parseCurrencyToCents } from '@/src/utils/money';
+import { useCurrency } from '@/components/currency/CurrencyContext';
+import { currencySymbol } from '@/src/domain/currency';
 import { currentMonth } from '@/src/utils/month';
 import { RichChevron } from '@/components/rich/RichChevron';
 import { useLayoutScale, useScaledStyles } from '@/components/rich/useScaledStyles';
@@ -117,6 +119,9 @@ export default function PlanScreen() {
   );
 
   const source = budgets.find((item) => item.envelope.id === sourceId) ?? null;
+  // A new plan saves in its budget's currency (the 统计货币 until one is chosen).
+  const { displaySymbol } = useCurrency();
+  const formSymbol = source ? currencySymbol(source.envelope.currency) : displaySymbol;
   const validation = validatePlanForm({
     name,
     icon,
@@ -220,7 +225,7 @@ export default function PlanScreen() {
     if (!summary) return;
     Alert.alert(
       `结束「${summary.plan.name}」？`,
-      `从本月起不再冻结预算「${summary.sourceEnvelopeName}」。已攒的 ¥${centsToYuan(
+      `从本月起不再冻结预算「${summary.sourceEnvelopeName}」。已攒的 ${currencySymbol(summary.currency)}${centsToYuan(
         summary.progress.savedCents,
       )} 会保留在计划记录里。`,
       [
@@ -308,8 +313,8 @@ export default function PlanScreen() {
             />
           ) : null}
           <Text style={styles.progressSaved}>
-            ¥{centsToYuan(progress.savedCents)}
-            <Text style={styles.progressTarget}> / ¥{centsToYuan(plan.targetCents)}</Text>
+            {currencySymbol(current.currency)}{centsToYuan(progress.savedCents)}
+            <Text style={styles.progressTarget}> / {currencySymbol(current.currency)}{centsToYuan(plan.targetCents)}</Text>
           </Text>
           <ProgressBar percent={percent} color={PRIMARY_GREEN} style={styles.progressTrack} />
           <View style={styles.progressMeta}>
@@ -341,8 +346,8 @@ export default function PlanScreen() {
           </View>
           <DashedDivider style={styles.progressDivider} />
           <Text style={styles.freezeText}>
-            冻结预算「{sourceEnvelopeName || '已删除'}」¥{centsToYuan(plan.monthlyCents)}/月
-            {active && currentFreezeCents > 0 ? `，本月冻结 ¥${centsToYuan(currentFreezeCents)}` : ''}
+            冻结预算「{sourceEnvelopeName || '已删除'}」{currencySymbol(current.currency)}{centsToYuan(plan.monthlyCents)}/月
+            {active && currentFreezeCents > 0 ? `，本月冻结 ${currencySymbol(current.currency)}${centsToYuan(currentFreezeCents)}` : ''}
           </Text>
         </View>
 
@@ -449,7 +454,7 @@ export default function PlanScreen() {
                 <View style={styles.amountBlock}>
                   <Text style={styles.fieldLabel}>目标金额</Text>
                   <View style={styles.amountLine}>
-                    <Text style={styles.amountCurrency}>¥</Text>
+                    <Text style={styles.amountCurrency}>{formSymbol}</Text>
                     <TextInput
                       style={styles.amountInput}
                       value={targetText}
@@ -478,7 +483,7 @@ export default function PlanScreen() {
 
                 <View style={styles.fieldRow}>
                   <Text style={styles.fieldRowLabel}>每月冻结</Text>
-                  <Text style={styles.monthlyCurrency}>¥</Text>
+                  <Text style={styles.monthlyCurrency}>{formSymbol}</Text>
                   <TextInput
                     style={styles.monthlyInput}
                     value={monthlyText}

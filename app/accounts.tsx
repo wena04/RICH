@@ -38,16 +38,17 @@ import { ACCOUNT_GROUP } from '@/src/domain/accounts';
 import { getMeta } from '@/src/db/repo/meta';
 import { centsToYuan } from '@/src/utils/money';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
+import { useCurrency } from '@/components/currency/CurrencyContext';
+import { GOAL_CURRENCY_KEY } from '@/src/db/repo/currency';
+import { type CurrencyCode, currencyFrom, currencySymbol, formatMoney } from '@/src/domain/currency';
 import { fitFontSize } from '@/src/utils/fitText';
 import { layoutScale } from '@/src/utils/layoutScale';
+import { MoneySymbol } from '@/components/currency/MoneySymbol';
+import { useDataChanged } from '@/src/platform/dataEvents';
 
 type LoadState = 'loading' | 'refreshing' | 'ready' | 'error';
 
 
-function formatCurrency(cents: number): string {
-  const sign = cents < 0 ? '-' : '';
-  return `${sign}¥${centsToYuan(Math.abs(cents))}`;
-}
 
 export default function AccountsScreen() {
   const styles = useScaledStyles(baseStyles);
@@ -68,8 +69,11 @@ export default function AccountsScreen() {
 
 
 
-  // Savings goal (目标资产), persisted in app_meta.
+  // Savings goal (目标资产), persisted in app_meta in the currency it was set in.
   const [goalCents, setGoalCents] = useState(1000000);
+  const [goalCurrency, setGoalCurrency] = useState<CurrencyCode>('CNY');
+  // Totals across accounts are in the 统计货币; each row keeps its account's currency.
+  const { display, displaySymbol, toDisplay, convert } = useCurrency();
 
   // Group accounts by category
   const groupedAccounts = useMemo(() => {
@@ -92,19 +96,19 @@ export default function AccountsScreen() {
   const groupTotals = useMemo(() => {
     const totals: Record<string, number> = {};
     Object.entries(groupedAccounts).forEach(([group, accs]) => {
-      totals[group] = accs.reduce((sum, a) => sum + a.balanceCents, 0);
+      totals[group] = accs.reduce((sum, a) => sum + toDisplay(a.balanceCents, a.currency), 0);
     });
     return totals;
-  }, [groupedAccounts]);
+  }, [groupedAccounts, toDisplay]);
 
   const totalAssets = useMemo(() => {
-    return accounts.reduce((sum, a) => sum + a.balanceCents, 0);
-  }, [accounts]);
-  const totalText = formatCurrency(totalAssets).replace(/\s/g, '');
+    return accounts.reduce((sum, a) => sum + toDisplay(a.balanceCents, a.currency), 0);
+  }, [accounts, toDisplay]);
+  const totalText = formatMoney(totalAssets, display).replace(/\s/g, '');
   const totalFont = fitFontSize(totalText, 31, infoWidth);
 
   const goalPct =
-    goalCents > 0 ? Math.min(100, Math.round((totalAssets / goalCents) * 100)) : 0;
+    goalCents > 0 ? Math.min(100, Math.round((convert(totalAssets, display, goalCurrency) / goalCents) * 100)) : 0;
 
   function onEditGoal() {
     router.push('/accounts/goal');
@@ -123,10 +127,12 @@ export default function AccountsScreen() {
       const db = await getDb();
       const rows = await listAccountsWithBalances(db);
       const g = await getMeta(db, 'asset_goal_cents');
+      const gc = await getMeta(db, GOAL_CURRENCY_KEY);
       if (requestId !== loadRequestRef.current) return;
 
       setAccounts(rows);
       if (g != null) setGoalCents(parseInt(g, 10) || 0);
+      setGoalCurrency(currencyFrom(gc));
       hasLoadedRef.current = true;
       setLoadState('ready');
     } catch {
@@ -144,6 +150,8 @@ export default function AccountsScreen() {
       };
     }, [refresh])
   );
+  // 周期记账 records made when the app came back to the foreground.
+  useDataChanged(() => void refresh());
 
 
 
@@ -162,13 +170,13 @@ export default function AccountsScreen() {
         <View style={styles.assetInfo} onLayout={(event) => setInfoWidth(event.nativeEvent.layout.width)}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`编辑目标资产，当前${centsToYuan(goalCents)}元`}
+            accessibilityLabel={`编辑目标资产，当前${formatMoney(goalCents, goalCurrency)}`}
             style={({ pressed }) => [styles.goalRow, pressed && styles.controlPressed]}
             onPress={onEditGoal}
           >
             <View style={styles.goalLeader} />
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.goalLabel}>
-              目标资产 ¥{centsToYuan(goalCents)}
+              目标资产 {currencySymbol(goalCurrency)}{centsToYuan(goalCents)}
             </Text>
             <Image
               source={require('../assets/images/ui/icon_edit_black.png')}
@@ -183,7 +191,9 @@ export default function AccountsScreen() {
             minimumFontScale={0.5}
             style={[styles.totalValue, { fontSize: totalFont, lineHeight: Math.max(totalFont + 5, 24) }]}
           >
-            {totalText}
+            {totalAssets < 0 ? '-' : ''}
+            <MoneySymbol symbol={displaySymbol} />
+            {centsToYuan(Math.abs(totalAssets))}
           </Text>
         </View>
       </View>
@@ -236,7 +246,7 @@ export default function AccountsScreen() {
                   <View style={styles.groupCopy}>
                     <Text style={styles.groupName}>{groupName}</Text>
                     <Text numberOfLines={1} style={styles.groupTotal}>
-                      ¥ {centsToYuan(groupTotals[groupName] ?? 0)}
+                      {displaySymbol} {centsToYuan(groupTotals[groupName] ?? 0)}
                     </Text>
                   </View>
                   <Pressable
@@ -258,7 +268,7 @@ export default function AccountsScreen() {
                     <Pressable
                       key={account.id}
                       accessibilityRole="button"
-                      accessibilityLabel={`${account.name}，余额${formatCurrency(account.balanceCents)}`}
+                      accessibilityLabel={`${account.name}，余额${formatMoney(account.balanceCents, account.currency)}`}
                       style={({ pressed }) => [styles.accountRow, pressed && styles.rowPressed]}
                       onPress={() => router.push(`/accounts/${account.id}`)}
                     >
@@ -268,9 +278,9 @@ export default function AccountsScreen() {
                       <View style={styles.accountCopy}>
                         <Text numberOfLines={1} style={styles.accountName}>{account.name}</Text>
                       </View>
-                      {/* Original rows show the bare balance (no ¥). */}
+                      {/* Original rows show the bare balance (no ¥); another currency shows its symbol. */}
                       <Text numberOfLines={1} style={styles.accountBalance}>
-                        {centsToYuan(account.balanceCents)}
+                        {account.currency === display ? centsToYuan(account.balanceCents) : formatMoney(account.balanceCents, account.currency)}
                       </Text>
                       <Image
                         source={require('../assets/images/ui/icon_right_unfold.png')}

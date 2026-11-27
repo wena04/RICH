@@ -7,6 +7,7 @@ import { useScaledStyles } from '@/components/rich/useScaledStyles';
 import { PRIMARY_GREEN, TEXT_PRIMARY } from '@/constants/Colors';
 import { RICH_NUMERAL_FONT } from '@/constants/Design';
 import { backspaceAmount, pressAmountKey } from '@/src/utils/amountInput';
+import { MoneySymbol } from '@/components/currency/MoneySymbol';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'delete', '0', '.'] as const;
 
@@ -18,6 +19,12 @@ type Props = {
   hint?: string | null;
   /** A second line, e.g. 现有资产 ¥ 24121.83. */
   footnote?: ReactNode;
+  /** Below the prompt, e.g. a currency picker. */
+  accessory?: ReactNode;
+  /** The amount's currency symbol (¥ by default). */
+  symbol?: string;
+  /** How the amount is read aloud (元 by default; 美元 …). */
+  unit?: string;
   /** Shown (formatted) until the first key press; the first digit then starts a new amount. */
   initialAmount?: string;
   saving?: boolean;
@@ -37,6 +44,9 @@ export function AmountKeypadPage({
   prompt,
   hint,
   footnote,
+  accessory,
+  symbol = '¥',
+  unit = '元',
   initialAmount,
   saving,
   onBack,
@@ -76,12 +86,17 @@ export function AmountKeypadPage({
         }
       />
 
-      <View style={styles.display} accessible accessibilityLabel={`${hint ?? prompt}，当前 ${shown || '0'} 元`}>
-        <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
-          ¥{shown || '0.00'}
-        </Text>
-        <Text style={styles.label}>{hint ?? prompt}</Text>
-        {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
+      <View style={styles.display}>
+        {/* Read as one element; the accessory (e.g. the 币种 chip) stays its own, so it can be reached. */}
+        <View style={styles.readout} accessible accessibilityLabel={`${hint ?? prompt}，当前 ${shown || '0'} ${unit}`}>
+          <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
+            <MoneySymbol symbol={symbol} />
+            {shown || '0.00'}
+          </Text>
+          <Text style={styles.label}>{hint ?? prompt}</Text>
+          {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
+        </View>
+        {accessory}
       </View>
 
       <View style={styles.keypad}>
@@ -125,6 +140,7 @@ const baseStyles = StyleSheet.create({
   headerActionSlot: { alignSelf: 'stretch', alignItems: 'flex-end', justifyContent: 'center' },
   headerAction: { fontSize: 17, color: TEXT_PRIMARY },
   display: { flex: 1, alignItems: 'center', paddingTop: 221.45, paddingHorizontal: 24 },
+  readout: { alignSelf: 'stretch', alignItems: 'center' },
   amount: { fontFamily: RICH_NUMERAL_FONT, fontSize: 42, lineHeight: 51, letterSpacing: 0.5, color: TEXT_PRIMARY },
   label: { marginTop: 13, fontSize: 15.6, color: TEXT_PRIMARY },
   footnote: { marginTop: 14, fontSize: 14, color: TEXT_PRIMARY },

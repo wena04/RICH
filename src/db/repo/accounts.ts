@@ -1,3 +1,4 @@
+import { type CurrencyCode, currencyFrom } from '@/src/domain/currency';
 import type { Account, AccountType } from '@/src/domain/types';
 import { newId } from '@/src/utils/id';
 
@@ -7,10 +8,10 @@ import { getMeta, setMeta } from './meta';
 const LAST_USED_ACCOUNT_KEY = 'last_used_account_id';
 
 export async function listAccounts(db: AppDb): Promise<Account[]> {
-  const rows = await db.getAllAsync<{ id: string; name: string; type: AccountType; icon: string | null }>(
-    'SELECT id, name, type, icon FROM accounts ORDER BY name ASC'
+  const rows = await db.getAllAsync<{ id: string; name: string; type: AccountType; icon: string | null; currency: string }>(
+    'SELECT id, name, type, icon, currency FROM accounts ORDER BY name ASC'
   );
-  return rows.map((r) => ({ id: r.id, name: r.name, type: r.type, icon: r.icon }));
+  return rows.map((r) => ({ id: r.id, name: r.name, type: r.type, icon: r.icon, currency: currencyFrom(r.currency) }));
 }
 
 export type AccountWithBalance = Account & { balanceCents: number };
@@ -40,39 +41,43 @@ export async function listAccountsWithBalances(db: AppDb): Promise<AccountWithBa
     name: string;
     type: AccountType;
     icon: string | null;
+    currency: string;
     balance_cents: number | null;
   }>(
-    `SELECT a.id, a.name, a.type, a.icon,
+    `SELECT a.id, a.name, a.type, a.icon, a.currency,
        COALESCE(SUM(${BALANCE_CASE_SQL}), 0) AS balance_cents
      FROM accounts a
      LEFT JOIN transactions t ON t.account_id = a.id
-     GROUP BY a.id, a.name, a.type, a.icon
+     GROUP BY a.id, a.name, a.type, a.icon, a.currency
      ORDER BY a.name ASC`
   );
+  // Each balance is in its account's currency.
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     type: r.type,
     icon: r.icon,
+    currency: currencyFrom(r.currency),
     balanceCents: r.balance_cents ?? 0,
   }));
 }
 
 export async function createAccount(
   db: AppDb,
-  input: { name: string; type: AccountType; icon?: string | null }
+  input: { name: string; type: AccountType; icon?: string | null; currency?: CurrencyCode }
 ): Promise<Account> {
   const now = new Date().toISOString();
   const id = newId('acc');
   const icon = input.icon ?? null;
+  const currency = input.currency ?? 'CNY';
   await db.runAsync(
     `
-    INSERT INTO accounts (id, name, type, icon, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO accounts (id, name, type, icon, currency, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
     `,
-    [id, input.name.trim(), input.type, icon, now, now]
+    [id, input.name.trim(), input.type, icon, currency, now, now]
   );
-  return { id, name: input.name.trim(), type: input.type, icon };
+  return { id, name: input.name.trim(), type: input.type, icon, currency };
 }
 
 /**
@@ -81,7 +86,7 @@ export async function createAccount(
  */
 export async function createAccountWithBalance(
   db: AppDb,
-  input: { name: string; type: AccountType; icon?: string | null; openingCents: number; date: string }
+  input: { name: string; type: AccountType; icon?: string | null; currency?: CurrencyCode; openingCents: number; date: string }
 ): Promise<Account> {
   let account: Account | null = null;
   await db.withTransactionAsync(async () => {
@@ -101,24 +106,28 @@ export async function createAccountWithBalance(
 
 export async function updateAccount(
   db: AppDb,
-  input: { id: string; name: string; type: AccountType; icon?: string | null }
+  input: { id: string; name: string; type: AccountType; icon?: string | null; currency?: CurrencyCode }
 ): Promise<void> {
   const now = new Date().toISOString();
-  // Leaving `icon` out keeps the account's artwork; null clears it (drawn by type again).
+  // Leaving `icon` out keeps the account's artwork; null clears it (drawn by type again). Leaving
+  // `currency` out keeps it; a new one relabels the records' amounts (they aren't converted).
   await db.runAsync(
     `
     UPDATE accounts
-    SET name = ?, type = ?, icon = CASE WHEN ? THEN ? ELSE icon END, updated_at = ?
+    SET name = ?, type = ?, icon = CASE WHEN ? THEN ? ELSE icon END,
+        currency = COALESCE(?, currency), updated_at = ?
     WHERE id = ?
     `,
-    [input.name.trim(), input.type, input.icon !== undefined ? 1 : 0, input.icon ?? null, now, input.id]
+    [input.name.trim(), input.type, input.icon !== undefined ? 1 : 0, input.icon ?? null, input.currency ?? null, now, input.id]
   );
 }
 
 export async function canDeleteAccount(db: AppDb, id: string): Promise<boolean> {
+  // Records and 周期记账 rules both keep an account in use.
   const row = await db.getFirstAsync<{ cnt: number }>(
-    'SELECT COUNT(1) AS cnt FROM transactions WHERE account_id = ?',
-    [id]
+    `SELECT (SELECT COUNT(1) FROM transactions WHERE account_id = ?)
+          + (SELECT COUNT(1) FROM recurring_rules WHERE account_id = ?) AS cnt`,
+    [id, id]
   );
   return (row?.cnt ?? 0) === 0;
 }

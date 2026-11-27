@@ -2,7 +2,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
+import { useCurrency } from '@/components/currency/CurrencyContext';
 import { AmountKeypadPage } from '@/components/rich/AmountKeypadPage';
+import { currencyUnit } from '@/src/domain/currency';
 import { getDb } from '@/src/db/db';
 import { createEnvelope } from '@/src/db/repo/envelopes';
 import type { BudgetEnvelopeKind } from '@/src/domain/types';
@@ -11,6 +13,7 @@ import { currentMonth } from '@/src/utils/month';
 
 /** Creating a budget, step 3 of 3 (original 设置预算金额): the amount on a green keypad. */
 export default function CreateBudgetAmountScreen() {
+  const { display, displaySymbol } = useCurrency();
   const router = useRouter();
   const params = useLocalSearchParams<{ kind: BudgetEnvelopeKind; name: string; icon: string }>();
   const kind: BudgetEnvelopeKind = params.kind === 'special' ? 'special' : 'monthly';
@@ -52,6 +55,9 @@ export default function CreateBudgetAmountScreen() {
 
   return (
     <AmountKeypadPage
+      // New budgets are kept in the 统计货币.
+      symbol={displaySymbol}
+      unit={currencyUnit(display)}
       title="设置预算金额"
       prompt={kind === 'special' ? '请输入专项预算金额' : '请输入月度预算金额'}
       hint={hint}

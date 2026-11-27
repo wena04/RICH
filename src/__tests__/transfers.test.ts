@@ -48,7 +48,7 @@ describe('transfers', () => {
     assert.equal(rows.length, 2);
     assert.ok(rows.every((r) => r.transferGroupId === groupId && r.type === 'balance_adjustment'));
     assert.deepEqual(await getTransfer(db, groupId), {
-      groupId, fromAccountId: cash, toAccountId: bank, amountCents: 10000, date: '2026-06-20', note: '转账 现金 → 招商银行',
+      groupId, fromAccountId: cash, toAccountId: bank, amountCents: 10000, toAmountCents: 10000, date: '2026-06-20', note: '转账 现金 → 招商银行',
     });
 
     // Reverse it, change the amount, date, and note: both rows follow.
@@ -135,7 +135,7 @@ describe('transfers', () => {
     assert.equal(await group('t1-out'), 'xfer_t1-out');
     assert.equal(await group('t1-in'), 'xfer_t1-out');
     assert.deepEqual(await getTransfer(db, 'xfer_t1-out'), {
-      groupId: 'xfer_t1-out', fromAccountId: 'a', toAccountId: 'b', amountCents: 5000, date: '2026-06-01', note: '转账 现金 → 银行卡',
+      groupId: 'xfer_t1-out', fromAccountId: 'a', toAccountId: 'b', amountCents: 5000, toAmountCents: 5000, date: '2026-06-01', note: '转账 现金 → 银行卡',
     });
     for (const id of ['t2-out', 't2-in', 't3-out', 't3-in', 'adj-1', 'adj-2', 'old-out', 'old-in']) {
       assert.equal(await group(id), null, id);
@@ -161,10 +161,10 @@ describe('transfers', () => {
     const lines = (await exportCsvV2(db)).trim().split(/\r?\n/);
     assert.equal(
       lines[0],
-      'date,type,amount,account,account_id,category,category_id,subcategory,subcategory_id,note,budget,budget_id,transfer_group_id',
+      'date,type,amount,account,account_id,category,category_id,subcategory,subcategory_id,note,budget,budget_id,transfer_group_id,currency',
     );
     assert.equal(lines.length, 4);
-    assert.ok(lines.slice(1, 3).every((line) => line.endsWith(`,,,${groupId}`)), lines.join('\n'));
-    assert.ok(lines[3].endsWith(`,午饭,吃饭,${budgetId},`), lines[3]);
+    assert.ok(lines.slice(1, 3).every((line) => line.endsWith(`,,,${groupId},CNY`)), lines.join('\n'));
+    assert.ok(lines[3].endsWith(`,午饭,吃饭,${budgetId},,CNY`), lines[3]);
   });
 });

@@ -17,6 +17,8 @@ import { KIND_BADGE, KIND_LABEL, budgetProgressColor } from '@/components/budget
 import { CategoryBreakdownList, type RecordsTarget } from '@/components/charts/CategoryBreakdownList';
 import { monthTitle } from '@/src/features/charts/labels';
 import { ProgressBar } from '@/components/rich';
+import { useCurrency } from '@/components/currency/CurrencyContext';
+import { MoneySymbol } from '@/components/currency/MoneySymbol';
 import { LedgerDays, groupLedgerByDay } from '@/components/rich/LedgerList';
 import { MonthStepper } from '@/components/rich/MonthStepper';
 import { ScreenHeader } from '@/components/rich/ScreenHeader';
@@ -36,6 +38,7 @@ import { deleteEnvelope, getEnvelopeSummary } from '@/src/db/repo/envelopes';
 import { listTransactions, type TransactionListItem } from '@/src/db/repo/transactions';
 import type { BudgetEnvelopeSummary } from '@/src/domain/types';
 import { envelopeUsedPercent } from '@/src/features/budgets/envelopeForm';
+import { currencySymbol } from '@/src/domain/currency';
 import { getCategoryBreakdown, type Breakdown } from '@/src/features/charts/breakdown';
 import { centsToYuan } from '@/src/utils/money';
 import { addMonths, currentMonth, monthStartIso, nextMonth } from '@/src/utils/month';
@@ -80,7 +83,8 @@ export default function BudgetDetailScreen() {
           ? { start: monthStartIso(period), endExclusive: monthStartIso(nextMonth(period)) }
           : {};
       const [breakdown, records] = await Promise.all([
-        getCategoryBreakdown(db, { type: 'expense', envelopeId: id, ...range }),
+        // In the budget's own currency.
+        getCategoryBreakdown(db, { type: 'expense', envelopeId: id, currency: summary.envelope.currency, ...range }),
         listTransactions(db, { type: 'expense', envelopeId: id, ...range }),
       ]);
       if (request !== requestRef.current) return;
@@ -101,7 +105,11 @@ export default function BudgetDetailScreen() {
     }, [refresh]),
   );
 
-  const days = useMemo(() => groupLedgerByDay(loaded?.records ?? []), [loaded]);
+  const { convert } = useCurrency();
+  const days = useMemo(() => {
+    const currency = loaded?.summary.envelope.currency ?? 'CNY';
+    return groupLedgerByDay(loaded?.records ?? [], { toDisplay: (cents, from) => convert(cents, from, currency) });
+  }, [loaded, convert]);
 
   const summary = loaded?.summary;
   const envelope = summary?.envelope;
@@ -117,6 +125,7 @@ export default function BudgetDetailScreen() {
         subtitle: `${envelope.name} · ${scopeLabel}`,
         type: 'expense',
         envelopeId: envelope.id,
+        currency: envelope.currency,
         categoryId: target.categoryId,
         ...(monthly ? { start: monthStartIso(period), end: monthStartIso(nextMonth(period)) } : {}),
         ...(target.subcategoryId === undefined ? {} : { subcategoryId: target.subcategoryId ?? 'none' }),
@@ -235,13 +244,15 @@ export default function BudgetDetailScreen() {
 
               <Text style={styles.remainingLabel}>{over ? '超支' : monthly ? '本月剩余' : '剩余'}</Text>
               <Text style={[styles.remaining, over && styles.overText]} accessibilityRole="text">
-                ¥{centsToYuan(Math.abs(summary.remainingCents))}
+                <MoneySymbol symbol={currencySymbol(envelope.currency)} />{centsToYuan(Math.abs(summary.remainingCents))}
               </Text>
               <ProgressBar percent={percent} color={budgetProgressColor(percent)} height={6} />
               <View style={styles.facts}>
-                <Fact label={monthly ? '本月预算' : '预算'} value={summary.amountCents} />
-                <Fact label="已用" value={summary.spentCents} />
-                {summary.frozenCents > 0 ? <Fact label="计划冻结" value={summary.frozenCents} /> : null}
+                <Fact label={monthly ? '本月预算' : '预算'} value={summary.amountCents} symbol={currencySymbol(envelope.currency)} />
+                <Fact label="已用" value={summary.spentCents} symbol={currencySymbol(envelope.currency)} />
+                {summary.frozenCents > 0 ? (
+                  <Fact label="计划冻结" value={summary.frozenCents} symbol={currencySymbol(envelope.currency)} />
+                ) : null}
                 <Fact label="已用比例" text={`${Math.min(percent, 999)}%`} />
               </View>
             </View>
@@ -257,6 +268,7 @@ export default function BudgetDetailScreen() {
                 <CategoryBreakdownList
                   key={period}
                   breakdown={loaded.breakdown}
+                  symbol={currencySymbol(envelope.currency)}
                   onOpenRecords={openRecords}
                 />
               ) : (
@@ -274,7 +286,7 @@ export default function BudgetDetailScreen() {
                 <View style={styles.sectionHead}>
                   <Text style={styles.sectionTitle}>{monthly ? '本月记录' : '全部记录'}</Text>
                 </View>
-                <LedgerDays days={days} onOpen={(t) => router.push(`/transaction/${t.id}`)} />
+                <LedgerDays days={days} currency={envelope.currency} onOpen={(t) => router.push(`/transaction/${t.id}`)} />
               </View>
             ) : null}
 
@@ -293,12 +305,12 @@ export default function BudgetDetailScreen() {
   );
 }
 
-function Fact({ label, value, text }: { label: string; value?: number; text?: string }) {
+function Fact({ label, value, text, symbol = '¥' }: { label: string; value?: number; text?: string; symbol?: string }) {
   const styles = useScaledStyles(baseStyles);
   return (
     <View style={styles.fact}>
       <Text style={styles.factLabel}>{label}</Text>
-      <Text style={styles.factValue}>{text ?? `¥${centsToYuan(value ?? 0)}`}</Text>
+      <Text style={styles.factValue}>{text ?? `${symbol}${centsToYuan(value ?? 0)}`}</Text>
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AccountIcon } from '@/components/rich/AccountIcon';
 import {
@@ -16,6 +16,7 @@ import { RICH_RADIUS, RICH_SIZE, RICH_SPACING, RICH_TYPE } from '@/constants/Des
 import { getDb } from '@/src/db/db';
 import { canDeleteAccount, deleteAccount, updateAccount } from '@/src/db/repo/accounts';
 import { ACCOUNT_TYPES, ACCOUNT_TYPE_CN } from '@/src/domain/accounts';
+import { CURRENCIES, type CurrencyCode, currencyInfo } from '@/src/domain/currency';
 import type { Account, AccountType } from '@/src/domain/types';
 
 type Props = {
@@ -26,16 +27,21 @@ type Props = {
   onDeleted: () => void;
 };
 
-/** 更多 on an account's page: rename it, change its type, or delete it (only when it has no records). */
+/**
+ * 更多 on an account's page: rename it, change its type or currency, or delete it (only when it has
+ * no records). A new currency relabels the account's amounts; they aren't converted.
+ */
 export function AccountEditSheet({ account, visible, onClose, onSaved, onDeleted }: Props) {
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('cash');
+  const [currency, setCurrency] = useState<CurrencyCode>('CNY');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!visible || !account) return;
     setName(account.name);
     setType(account.type);
+    setCurrency(account.currency);
   }, [visible, account]);
 
   async function save() {
@@ -45,7 +51,7 @@ export function AccountEditSheet({ account, visible, onClose, onSaved, onDeleted
     try {
       const db = await getDb();
       // A new type no longer matches the kind's artwork (微信, 招商银行 …), so it is drawn by type.
-      await updateAccount(db, { id: account.id, name: trimmed, type, ...(type !== account.type ? { icon: null } : {}) });
+      await updateAccount(db, { id: account.id, name: trimmed, type, currency, ...(type !== account.type ? { icon: null } : {}) });
       onSaved();
     } catch {
       Alert.alert('账户没有保存', '请检查名称后重试。');
@@ -104,7 +110,7 @@ export function AccountEditSheet({ account, visible, onClose, onSaved, onDeleted
               <Text style={[styles.save, !canSave && styles.saveOff]}>{saving ? '保存中' : '保存'}</Text>
             </Pressable>
           </View>
-          <View style={styles.body}>
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             <Text style={styles.label}>账户名称</Text>
             <TextInput
               value={name}
@@ -133,10 +139,31 @@ export function AccountEditSheet({ account, visible, onClose, onSaved, onDeleted
                 </Pressable>
               ))}
             </View>
+            <Text style={[styles.label, styles.labelGap]}>币种</Text>
+            <View style={styles.currencyRow}>
+              {CURRENCIES.map((c) => (
+                <Pressable
+                  key={c.code}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`币种${c.name}`}
+                  accessibilityState={{ checked: c.code === currency }}
+                  aria-checked={c.code === currency}
+                  onPress={() => setCurrency(c.code)}
+                  style={({ pressed }) => [styles.currencyChip, c.code === currency && styles.currencyChipActive, pressed && styles.pressed]}
+                >
+                  <Text style={[styles.currencyChipText, c.code === currency && styles.currencyChipTextActive]}>
+                    {c.symbol} {c.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            {account && currency !== account.currency ? (
+              <Text style={styles.currencyNote}>已有记录的金额不会换算，只是改为按{currencyInfo(currency).name}记账。</Text>
+            ) : null}
             <Pressable accessibilityRole="button" style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]} onPress={() => void remove()}>
               <Text style={styles.deleteText}>删除该账户</Text>
             </Pressable>
-          </View>
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -202,5 +229,11 @@ const styles = StyleSheet.create({
     marginTop: RICH_SPACING.lg,
   },
   deletePressed: { opacity: 0.82 },
+  currencyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  currencyChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: BORDER_COLOR },
+  currencyChipActive: { borderColor: TEXT_PRIMARY, backgroundColor: TEXT_PRIMARY },
+  currencyChipText: { fontSize: 13, color: TEXT_SECONDARY },
+  currencyChipTextActive: { color: '#FFFFFF' },
+  currencyNote: { marginTop: 8, fontSize: 12, color: TEXT_SECONDARY },
   deleteText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
 });

@@ -22,9 +22,11 @@ import {
 import { getDb } from '@/src/db/db';
 import { getSavingsPlanSummaries } from '@/src/db/repo/envelopes';
 import type { SavingsPlanSummary } from '@/src/domain/types';
-import { totalPlanSavingsCents } from '@/src/features/budgets/envelopes';
+import { plansSavedIn } from '@/src/features/budgets/envelopes';
 import { planStatusText } from '@/src/features/budgets/planForm';
 import { centsToYuan } from '@/src/utils/money';
+import { useCurrency } from '@/components/currency/CurrencyContext';
+import { currencySymbol, formatMoney } from '@/src/domain/currency';
 import { currentMonth } from '@/src/utils/month';
 import { RichChevron } from '@/components/rich/RichChevron';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
@@ -35,6 +37,8 @@ const PLAN_CLOCK_FINISH = require('../../assets/images/budget/plan_clock_finish.
 function PlanCard({ summary, onPress }: { summary: SavingsPlanSummary; onPress: () => void }) {
   const styles = useScaledStyles(baseStyles);
   const { plan, progress, sourceEnvelopeName } = summary;
+  // A plan's amounts are in its budget's currency.
+  const sym = currencySymbol(summary.currency);
   const done = plan.status === 'completed' || progress.isFullyFunded;
   const ended = plan.status === 'cancelled';
   const percent = progress.totalDeposits
@@ -46,7 +50,7 @@ function PlanCard({ summary, onPress }: { summary: SavingsPlanSummary; onPress: 
       onPress={onPress}
       style={({ pressed }) => [styles.card, ended && styles.cardEnded, pressed && styles.pressed]}
       accessibilityRole="button"
-      accessibilityLabel={`${plan.name}，目标 ${centsToYuan(plan.targetCents)} 元，${status}`}
+      accessibilityLabel={`${plan.name}，目标 ${formatMoney(plan.targetCents, summary.currency)}，${status}`}
     >
       <Text style={styles.cardEmoji}>{plan.icon}</Text>
       <View style={styles.cardBody}>
@@ -54,11 +58,11 @@ function PlanCard({ summary, onPress }: { summary: SavingsPlanSummary; onPress: 
           <Text style={styles.cardName} numberOfLines={1}>
             {plan.name}
           </Text>
-          <Text style={styles.cardTarget}>¥{centsToYuan(plan.targetCents)}</Text>
+          <Text style={styles.cardTarget}>{sym}{centsToYuan(plan.targetCents)}</Text>
         </View>
         <View style={styles.cardBottom}>
           <Text style={styles.cardMeta} numberOfLines={1}>
-            冻结预算「{sourceEnvelopeName || '已删除'}」¥{centsToYuan(plan.monthlyCents)}/月
+            冻结预算「{sourceEnvelopeName || '已删除'}」{sym}{centsToYuan(plan.monthlyCents)}/月
           </Text>
           <View style={styles.statusLine}>
             {!ended ? (
@@ -116,10 +120,9 @@ export default function PlanListScreen() {
     }, [refresh]),
   );
 
-  const savedCents = totalPlanSavingsCents(
-    plans.map((p) => p.plan),
-    period,
-  );
+  // Plans in other currencies add up in the 统计货币.
+  const { display, displaySymbol, rates } = useCurrency();
+  const savedCents = plansSavedIn(plans, period, display, rates);
 
   function openCreate() {
     router.push('/budget/plan');
@@ -187,7 +190,9 @@ export default function PlanListScreen() {
           <ScrollView contentContainerStyle={styles.content}>
             <View style={styles.summary}>
               <Text style={styles.summaryLabel}>已攒</Text>
-              <Text style={styles.summaryValue}>¥{centsToYuan(savedCents)}</Text>
+              <Text style={styles.summaryValue} accessibilityLabel={formatMoney(savedCents, display)}>
+                {displaySymbol}{centsToYuan(savedCents)}
+              </Text>
             </View>
             <Text style={styles.sectionLabel}>我创建了这些计划：</Text>
             {plans.map((summary) => (

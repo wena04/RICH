@@ -114,14 +114,19 @@ the wrong parent category.
 | `/more` | 我的, reached from Home's avatar (profile card, 计划/预算 rows, 常用功能) |
 | `/settings` | 设置 (the gear on 我的): record, account and category managers, import/export, about |
 | `/reminder` | 设置记账提醒: one daily local notification |
+| `/currency`, `/currency-rate` | 货币与汇率: the 统计货币, and exchange rates fetched daily (ECB via Frankfurter) or typed in |
+| `/search` | 搜索记录: notes, categories, accounts and amounts (from 我的 and 全部账单) |
+| `/recurring`, `/recurring-edit` | 周期记账: rules that record the same expense or income every week, month or year |
+| `/security` | 安全 › 解锁保护: Face ID / Touch ID / passcode on opening and after time away |
+| `/annual` | 年度账单 (`?year=`): a year's 结余, income and spending vs the year before, months, highlights, ranking |
 
 `/(tabs)/transactions` is intentionally hidden from the two-tab bar but is reachable through
 **我的 → 设置 → 全部账单**. It provides the complete dated ledger and links into transaction details.
 
 ## Current limitations
 
-- No automatic cloud sync, recurring entries, receipt attachments, search, authentication,
-  or multi-currency conversion.
+- No automatic cloud sync, receipt attachments, or sign-in. The only network request is the daily
+  exchange-rate fetch (public rates, no personal data; can be turned off).
 - The native SQLite app targets iOS/Android; `mockups.html` is the browser preview.
 - Automated logic/build checks pass, but final visual acceptance still requires an on-device route
   walkthrough and screenshots at target iPhone sizes.

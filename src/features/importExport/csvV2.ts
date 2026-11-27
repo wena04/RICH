@@ -19,6 +19,8 @@ export const CSV_V2_HEADERS = [
   'budget',
   'budget_id',
   'transfer_group_id',
+  // The account's currency (amount is in it), appended in migration v13.
+  'currency',
 ] as const;
 
 export type CsvV2Row = {
@@ -35,6 +37,7 @@ export type CsvV2Row = {
   budget: string;
   budget_id: string;
   transfer_group_id: string;
+  currency: string;
 };
 
 export async function exportCsvV2(db: AppDb): Promise<string> {
@@ -52,6 +55,7 @@ export async function exportCsvV2(db: AppDb): Promise<string> {
     budget_id: string | null;
     budget_name: string | null;
     transfer_group_id: string | null;
+    currency: string;
   }>(
     `
     SELECT
@@ -67,7 +71,8 @@ export async function exportCsvV2(db: AppDb): Promise<string> {
       t.note AS note,
       b.id AS budget_id,
       b.name AS budget_name,
-      t.transfer_group_id AS transfer_group_id
+      t.transfer_group_id AS transfer_group_id,
+      a.currency AS currency
     FROM transactions t
     JOIN accounts a ON a.id = t.account_id
     LEFT JOIN categories c ON c.id = t.category_id
@@ -95,6 +100,7 @@ export async function exportCsvV2(db: AppDb): Promise<string> {
       budget: r.budget_name ?? '',
       budget_id: r.budget_id ?? '',
       transfer_group_id: r.transfer_group_id ?? '',
+      currency: r.currency,
     };
   });
 

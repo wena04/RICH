@@ -4,13 +4,15 @@ import { CategoryIcon } from '@/components/icons/CategoryIcon';
 import { DashedDivider } from '@/components/rich/DashedDivider';
 import { useLayoutScale, useScaledStyles } from '@/components/rich/useScaledStyles';
 import { INCOME_TEXT_GREEN, PRIMARY_GREEN, TEXT_PRIMARY } from '@/constants/Colors';
+import { useCurrency } from '@/components/currency/CurrencyContext';
 import type { TransactionListItem } from '@/src/db/repo/transactions';
+import { type CurrencyCode, currencyInfo, currencySymbol, currencyUnit } from '@/src/domain/currency';
 import { centsToYuan } from '@/src/utils/money';
 
 export type LedgerDay = {
   date: string;
   txs: TransactionListItem[];
-  /** Expense total for the day, in cents. */
+  /** Expense total for the day, in cents (of the 统计货币, unless `toDisplay` was left out). */
   exp: number;
   /** Income total for the day, in cents. */
   inc: number;
@@ -19,10 +21,15 @@ export type LedgerDay = {
 /**
  * Groups records by day, newest day first, keeping each day's record order. With
  * `countAdjustments` (an account's page) balance updates count toward the day's − / + totals too.
+ * `toDisplay` converts each record from its account's currency for the totals (left out on an
+ * account's page, whose records share one currency).
  */
 export function groupLedgerByDay(
   transactions: readonly TransactionListItem[],
-  { countAdjustments = false }: { countAdjustments?: boolean } = {},
+  {
+    countAdjustments = false,
+    toDisplay = (cents) => cents,
+  }: { countAdjustments?: boolean; toDisplay?: (cents: number, from: CurrencyCode) => number } = {},
 ): LedgerDay[] {
   const map = new Map<string, TransactionListItem[]>();
   for (const t of transactions) {
@@ -37,10 +44,11 @@ export function groupLedgerByDay(
       let exp = 0;
       let inc = 0;
       for (const t of txs) {
-        if (t.type === 'expense') exp += t.amountCents;
-        else if (t.type === 'income') inc += t.amountCents;
-        else if (countAdjustments && t.amountCents < 0) exp -= t.amountCents;
-        else if (countAdjustments) inc += t.amountCents;
+        const cents = toDisplay(t.amountCents, t.account.currency);
+        if (t.type === 'expense') exp += cents;
+        else if (t.type === 'income') inc += cents;
+        else if (countAdjustments && cents < 0) exp -= cents;
+        else if (countAdjustments) inc += cents;
       }
       return { date, txs, exp, inc };
     });
@@ -57,16 +65,18 @@ const BALANCE_UPDATE_ART = require('../../assets/images/ui/icon_change_money.png
 const DATE_RULE = { dashWidth: 5.5, gap: 4.5, thickness: 2 / 3, color: '#D8D8D8' } as const;
 
 /** The original day header: date on the left, the day's − / + totals stacked on the right. */
-export function LedgerDayHeader({ day, withYear = false }: { day: LedgerDay; withYear?: boolean }) {
+export function LedgerDayHeader({ day, withYear = false, currency }: { day: LedgerDay; withYear?: boolean; currency?: CurrencyCode }) {
   const styles = useScaledStyles(baseStyles);
   const k = useLayoutScale();
+  const { display } = useCurrency();
+  const sym = currencySymbol(currency ?? display);
   return (
     <>
       <View style={styles.dateHeader}>
         <Text style={styles.dateLabel}>{ledgerDateLabel(day.date, withYear)}</Text>
         <View style={styles.dayTotals}>
-          <Text style={styles.dayExpense}>– ¥ {centsToYuan(day.exp)}</Text>
-          <Text style={styles.dayIncome}>+ ¥ {centsToYuan(day.inc)}</Text>
+          <Text style={styles.dayExpense}>– {sym} {centsToYuan(day.exp)}</Text>
+          <Text style={styles.dayIncome}>+ {sym} {centsToYuan(day.inc)}</Text>
         </View>
       </View>
       <DashedDivider style={styles.dateDivider} {...DATE_RULE} dashWidth={DATE_RULE.dashWidth * k} gap={DATE_RULE.gap * k} />
@@ -77,9 +87,14 @@ export function LedgerDayHeader({ day, withYear = false }: { day: LedgerDay; wit
 /**
  * One record row as Home draws it: category art, note (or category), path, signed amount. A balance
  * update (not a transfer) is drawn as the original 余额更新 row: the update art, and the account's
- * name under the amount.
+ * name under the amount. Amounts in the list's currency (`listCurrency`, the day totals'; the
+ * 统计货币 by default) are bare, as in the original; others carry their symbol ($12.00).
  */
-export function LedgerRow({ t, onPress }: { t: TransactionListItem; onPress: () => void }) {
+export function LedgerRow({ t, onPress, listCurrency }: { t: TransactionListItem; onPress: () => void; listCurrency?: CurrencyCode }) {
+  const { display } = useCurrency();
+  const currency = currencyInfo(t.account.currency);
+  const foreign = t.account.currency !== (listCurrency ?? display) ? currency.symbol : '';
+  const unit = currencyUnit(t.account.currency);
   const balanceUpdate = t.type === 'balance_adjustment' && !t.transferGroupId;
   const path = t.subcategory?.name
     ? `${t.category?.name ?? '分类'} › ${t.subcategory.name}`
@@ -95,8 +110,8 @@ export function LedgerRow({ t, onPress }: { t: TransactionListItem; onPress: () 
       accessibilityRole="button"
       accessibilityLabel={
         balanceUpdate
-          ? `${t.note || '余额更新'}，${t.account.name}，${sign === '−' ? '减少' : '增加'} ${amount} 元`
-          : `${t.note || t.category?.name || '记录'}，${path}，${sign === '−' ? '支出' : '收入'} ${amount} 元`
+          ? `${t.note || '余额更新'}，${t.account.name}，${sign === '−' ? '减少' : '增加'} ${amount} ${unit}`
+          : `${t.note || t.category?.name || '记录'}，${path}，${sign === '−' ? '支出' : '收入'} ${amount} ${unit}`
       }
     >
       <View style={styles.txIcon}>
@@ -115,6 +130,7 @@ export function LedgerRow({ t, onPress }: { t: TransactionListItem; onPress: () 
       <View style={styles.txAmtCol}>
         <Text style={[styles.txAmt, t.type === 'income' && { color: INCOME_TEXT_GREEN }]}>
           {sign}
+          {foreign}
           {amount}
         </Text>
         {balanceUpdate ? <Text style={styles.txAccount}>{t.account.name}</Text> : null}
@@ -128,11 +144,14 @@ export function LedgerDays({
   days,
   onOpen,
   withYear = false,
+  currency,
 }: {
   days: readonly LedgerDay[];
   onOpen: (t: TransactionListItem) => void;
   /** Date headers with the year (2025年1月8日), for lists that span years. */
   withYear?: boolean;
+  /** The day totals' currency (a budget's or an account's); the 统计货币 when left out. */
+  currency?: CurrencyCode;
 }) {
   const styles = useScaledStyles(baseStyles);
   return (
@@ -140,9 +159,9 @@ export function LedgerDays({
       {days.map((day, index) => (
         <View key={day.date}>
           {index > 0 && <View style={styles.gapBand} />}
-          <LedgerDayHeader day={day} withYear={withYear} />
+          <LedgerDayHeader day={day} withYear={withYear} currency={currency} />
           {day.txs.map((t) => (
-            <LedgerRow key={t.id} t={t} onPress={() => onOpen(t)} />
+            <LedgerRow key={t.id} t={t} listCurrency={currency} onPress={() => onOpen(t)} />
           ))}
         </View>
       ))}

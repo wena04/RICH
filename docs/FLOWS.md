@@ -227,12 +227,14 @@ Reached via the home avatar (a stack page with a back button, no tab bar), laid 
 | Element | Trigger → Result |
 |---|---|
 | Profile card | Nickname (`app_meta.profile_nickname`, set in a sheet; 点击设置昵称 until then) and 您已在Rich记账N天 (days since the first record, counting that day). The original's 成为Rich会员 band is left out (no paid tier). |
-| Gear | `router.push('/settings')` → 设置: 全部账单, 账户管理, 分类管理, 导入与导出, 关于应用, 隐私政策. |
+| Gear | `router.push('/settings')` → 设置: 全部账单, 账户管理, 分类管理, 周期记账, 预算提醒 (switch: a notice when an assigned or edited expense takes its budget past 80% or over), 解锁保护 (`/security`: on/off after verifying, 立即 / 1 分钟 / 5 分钟), 货币与汇率 (`/currency`: 统计货币 radios, then each rate → `/currency-rate`), 导入与导出, 关于应用, 隐私政策. |
 | 计划 row | Plans in progress; 已有N个计划完成储蓄. → `/budget/plans`. |
 | 预算 row | Budgets in use; 本月未超支率 (share not overspent this month). → the 预算/计划 tab. |
 | 资产里程碑 | `/accounts/goal` (设置目标资产). |
 | 设置记账提醒 | `/reminder`: a daily local notification at a chosen time (`app_meta.reminder_time`). Tapping it opens 记一笔; blocked notifications show 去设置; the web preview explains it can't notify. |
 | 导出数据 / 帮助中心 / 隐私协议 | `/import-export`, `/about`, `/privacy`. |
+| 年度账单 | Added: `/annual` (‹ year ›; 年度结余, 收入/支出 vs last year; 12 month columns; 记账 笔/天, 月均支出, 支出最多的月份, 最常记的分类; 最大的一笔 → its record; 支出排行 → `/records` for the year). Also from a year row on 本月结余. |
+| 搜索记录 / 周期记账 / 全部账单 | Added after the original's tools: `/search` (every word must match a note, category, subcategory or account, or a number the amount; 全部/支出/收入; results by day), `/recurring` (rules list → `/recurring-edit`), `/transactions`. |
 
 ### 数据管理 (Import/Export) — `app/import-export.tsx`
 Styled Chinese-first data management screen. It supports CSV v1 import/export, CSV v2 export,

@@ -26,10 +26,14 @@ import { exportDatabaseToFile, importDatabaseFromFileUri } from '@/src/features/
 import { RichChevron } from '@/components/rich/RichChevron';
 import { useScaledStyles } from '@/components/rich/useScaledStyles';
 import { syncDailyReminder } from '@/src/platform/reminders';
+import { useCurrency } from '@/components/currency/CurrencyContext';
+import { notifyDataChanged } from '@/src/platform/dataEvents';
 
 export default function ImportExportScreen() {
   const styles = useScaledStyles(baseStyles);
   const router = useRouter();
+  // A restored backup brings its own 统计货币 and rates.
+  const { reload: reloadCurrency } = useCurrency();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [targetAccountId, setTargetAccountId] = useState<string>('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -160,6 +164,10 @@ export default function ImportExportScreen() {
               await refreshAccounts();
               // The backup carries its own 记账提醒 setting; make the phone's schedule match it.
               await syncDailyReminder().catch((error) => console.error('Reminder sync failed:', error));
+              await reloadCurrency().catch((error) => console.error('Currency reload failed:', error));
+              // The backup brings its own 解锁保护 settings and records.
+              notifyDataChanged('lock');
+              notifyDataChanged('records');
               Alert.alert('恢复完成', '数据库已恢复。若页面数据未立即刷新，请完全关闭后重新打开应用。');
             } catch (e) {
               Alert.alert('恢复失败', e instanceof Error ? e.message : '未知错误');

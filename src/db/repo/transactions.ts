@@ -1,5 +1,6 @@
 import type { Transaction, TransactionType } from '@/src/domain/types';
 
+import { type CurrencyCode, currencyFrom } from '@/src/domain/currency';
 import type { AppDb } from '../db';
 import { newId } from '@/src/utils/id';
 
@@ -10,7 +11,8 @@ export type TransactionListItem = {
   type: TransactionType;
   amountCents: number;
   date: string; // YYYY-MM-DD
-  account: { id: string; name: string };
+  /** The amount is in the account's currency. */
+  account: { id: string; name: string; currency: CurrencyCode };
   category: { id: string; name: string; icon: string | null } | null;
   subcategory: { id: string; name: string } | null;
   note: string | null;
@@ -28,7 +30,28 @@ export type TransactionFilter = {
   subcategoryId?: string | null;
   envelopeId?: string;
   accountId?: string;
+  /**
+   * 搜索: every word must match the note, category, subcategory or account name (or, for a number,
+   * the amount: 25 / 25.5 / ¥25.50).
+   */
+  search?: string;
+  /** At most this many, newest first. */
+  limit?: number;
 };
+
+/** LIKE pattern that matches `text` literally (%, _ and \ escaped; used with ESCAPE '\'). */
+export function likePattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/** The words of a search, with currency symbols dropped from amounts. */
+export function searchTerms(query: string): string[] {
+  return query
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.replace(/^[-−]?(?:HK\$|C\$|[¥￥$€£])/i, ''))
+    .filter(Boolean);
+}
 
 function filterClause(filter: TransactionFilter): { where: string; params: (string | number)[] } {
   const clauses: string[] = [];
@@ -63,6 +86,19 @@ function filterClause(filter: TransactionFilter): { where: string; params: (stri
     clauses.push('t.account_id = ?');
     params.push(filter.accountId);
   }
+  for (const term of searchTerms(filter.search ?? '')) {
+    const like = likePattern(term);
+    const parts = ["t.note LIKE ? ESCAPE '\\'", "c.name LIKE ? ESCAPE '\\'", "s.name LIKE ? ESCAPE '\\'", "a.name LIKE ? ESCAPE '\\'"];
+    params.push(like, like, like, like);
+    // An amount may be typed with a sign or thousands separators, as shown in lists (−25.00, 1,234.50).
+    const number = term.replace(/^[-−+]/, '').replace(/^(?:HK\$|C\$|[¥￥$€£])/i, '').replace(/,/g, '');
+    const cents = /^\d+(\.\d{1,2})?$/.test(number) ? Math.round(Number(number) * 100) : null;
+    if (cents != null && Number.isSafeInteger(cents)) {
+      parts.push('ABS(t.amount_cents) = ?');
+      params.push(cents);
+    }
+    clauses.push(`(${parts.join(' OR ')})`);
+  }
   return { where: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
 }
 
@@ -78,6 +114,7 @@ export async function listTransactions(
     date: string;
     account_id: string;
     account_name: string;
+    account_currency: string;
     category_id: string | null;
     category_name: string | null;
     category_icon: string | null;
@@ -94,6 +131,7 @@ export async function listTransactions(
       t.date,
       a.id AS account_id,
       a.name AS account_name,
+      a.currency AS account_currency,
       c.id AS category_id,
       c.name AS category_name,
       c.icon AS category_icon,
@@ -107,8 +145,9 @@ export async function listTransactions(
     LEFT JOIN subcategories s ON s.id = t.subcategory_id
     ${where}
     ORDER BY t.date DESC, t.created_at DESC
+    ${filter.limit ? 'LIMIT ?' : ''}
     `,
-    params,
+    filter.limit ? [...params, filter.limit] : params,
   );
 
   return rows.map((r) => ({
@@ -116,7 +155,7 @@ export async function listTransactions(
     type: r.type,
     amountCents: r.amount_cents,
     date: r.date,
-    account: { id: r.account_id, name: r.account_name },
+    account: { id: r.account_id, name: r.account_name, currency: currencyFrom(r.account_currency) },
     category: r.category_id
       ? { id: r.category_id, name: r.category_name ?? '', icon: r.category_icon }
       : null,
@@ -204,6 +243,9 @@ export async function updateTransaction(db: AppDb, input: Transaction) {
       note = ?,
       -- Only expenses can belong to a budget; switching type drops the assignment.
       budget_envelope_id = CASE WHEN ? = 'expense' THEN budget_envelope_id ELSE NULL END,
+      -- A 周期记账 record moved to another day is no longer that occurrence: it leaves its rule, so
+      -- it can't collide with (or cancel) the rule's record for the new day. (date here is the old one.)
+      recurring_rule_id = CASE WHEN date = ? THEN recurring_rule_id ELSE NULL END,
       updated_at = ?
     WHERE id = ?
     `,
@@ -216,6 +258,7 @@ export async function updateTransaction(db: AppDb, input: Transaction) {
       input.subcategoryId,
       input.note,
       input.type,
+      input.date,
       now,
       input.id,
     ]
@@ -234,8 +277,13 @@ export async function deleteTransaction(db: AppDb, id: string) {
 export type TransferInput = {
   fromAccountId: string;
   toAccountId: string;
-  /** Positive amount moved. */
+  /** Positive amount taken out of the source account, in its currency. */
   amountCents: number;
+  /**
+   * Positive amount that arrived, in the destination's currency, when the two accounts' currencies
+   * differ; the same as `amountCents` when left out.
+   */
+  toAmountCents?: number;
   date: string;
   note: string | null;
 };
@@ -244,8 +292,8 @@ export type Transfer = TransferInput & { groupId: string };
 
 function checkTransfer(input: TransferInput) {
   if (input.fromAccountId === input.toAccountId) throw new Error('transfer_same_account');
-  if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) {
-    throw new Error('transfer_amount_invalid');
+  for (const cents of [input.amountCents, input.toAmountCents ?? input.amountCents]) {
+    if (!Number.isSafeInteger(cents) || cents <= 0) throw new Error('transfer_amount_invalid');
   }
 }
 
@@ -265,7 +313,7 @@ export async function createTransfer(db: AppDb, input: TransferInput, ids?: { gr
       ids?.outId ?? newId('txn'), -input.amountCents, input.date, input.fromAccountId, input.note, groupId, now, now,
     ]);
     await db.runAsync(insert, [
-      ids?.inId ?? newId('txn'), input.amountCents, input.date, input.toAccountId, input.note, groupId, now, now,
+      ids?.inId ?? newId('txn'), input.toAmountCents ?? input.amountCents, input.date, input.toAccountId, input.note, groupId, now, now,
     ]);
     await setLastUsedAccountId(db, input.toAccountId);
   });
@@ -279,19 +327,24 @@ export async function getTransfer(db: AppDb, groupId: string): Promise<Transfer 
     date: string;
     account_id: string;
     note: string | null;
+    currency: string;
   }>(
-    `SELECT amount_cents, date, account_id, note FROM transactions
-     WHERE transfer_group_id = ? ORDER BY amount_cents ASC`,
+    `SELECT t.amount_cents, t.date, t.account_id, t.note, a.currency
+     FROM transactions t JOIN accounts a ON a.id = t.account_id
+     WHERE t.transfer_group_id = ? ORDER BY t.amount_cents ASC`,
     [groupId],
   );
   if (rows.length !== 2) return null;
   const [out, into] = rows;
-  if (out.amount_cents >= 0 || into.amount_cents !== -out.amount_cents) return null;
+  if (out.amount_cents >= 0 || into.amount_cents <= 0) return null;
+  // Within one currency the two sides must match; only between currencies may they differ.
+  if (out.currency === into.currency && into.amount_cents !== -out.amount_cents) return null;
   return {
     groupId,
     fromAccountId: out.account_id,
     toAccountId: into.account_id,
-    amountCents: into.amount_cents,
+    amountCents: -out.amount_cents,
+    toAmountCents: into.amount_cents,
     date: into.date,
     note: into.note,
   };
@@ -309,7 +362,7 @@ export async function updateTransfer(db: AppDb, groupId: string, input: Transfer
     );
     const into = await db.runAsync(
       `UPDATE transactions ${set} WHERE transfer_group_id = ? AND amount_cents > 0`,
-      [input.amountCents, input.date, input.toAccountId, input.note, now, groupId],
+      [input.toAmountCents ?? input.amountCents, input.date, input.toAccountId, input.note, now, groupId],
     );
     if (out.changes !== 1 || into.changes !== 1) throw new Error('transfer_not_found');
   });

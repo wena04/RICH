@@ -19,6 +19,8 @@ type Props = {
   breakdown: Breakdown;
   /** Opens the records behind a row. */
   onOpenRecords: (target: RecordsTarget) => void;
+  /** The totals' currency symbol: the 统计货币's, or a budget's own. */
+  symbol?: string;
 };
 
 export const UNSPLIT_LABEL = '未细分';
@@ -49,10 +51,12 @@ function SubcategoryRow({
   category,
   slice,
   onPress,
+  symbol,
 }: {
   category: CategorySlice;
   slice: SubcategorySlice;
   onPress: () => void;
+  symbol: string;
 }) {
   const [hovered, setHovered] = useState(false);
   const name = slice.name ?? UNSPLIT_LABEL;
@@ -63,7 +67,7 @@ function SubcategoryRow({
       onHoverOut={() => setHovered(false)}
       style={({ pressed }) => [styles.subRow, (pressed || hovered) && styles.rowHover]}
       accessibilityRole="button"
-      accessibilityLabel={`${category.name} › ${name}，¥${centsToYuan(slice.totalCents)}，占${category.name} ${slice.percentOfCategory}%，${slice.count} 笔`}
+      accessibilityLabel={`${category.name} › ${name}，${symbol}${centsToYuan(slice.totalCents)}，占${category.name} ${slice.percentOfCategory}%，${slice.count} 笔`}
       accessibilityHint="查看记录"
     >
       <View style={[styles.subDisc, slice.subcategoryId === null && styles.unsplitDisc]}>
@@ -79,7 +83,7 @@ function SubcategoryRow({
             {name}
           </Text>
           <Text style={styles.percent}>{slice.percentOfCategory}%</Text>
-          <Text style={styles.subAmount}>¥{centsToYuan(slice.totalCents)}</Text>
+          <Text style={styles.subAmount}>{symbol}{centsToYuan(slice.totalCents)}</Text>
           <RichChevron tone="muted" scale={0.75} />
         </View>
         <Meter percent={slice.percentOfCategory} color={CHART_SERIES_LIGHT} height={3} />
@@ -92,10 +96,12 @@ function CategoryRow({
   category,
   expanded,
   onPress,
+  symbol,
 }: {
   category: CategorySlice;
   expanded: boolean;
   onPress: () => void;
+  symbol: string;
 }) {
   const [hovered, setHovered] = useState(false);
   const unfolds = hasNamedSubcategories(category);
@@ -107,7 +113,7 @@ function CategoryRow({
       style={({ pressed }) => [styles.row, (pressed || hovered) && styles.rowHover]}
       accessibilityRole="button"
       accessibilityState={unfolds ? { expanded } : undefined}
-      accessibilityLabel={`${category.name}，¥${centsToYuan(category.totalCents)}，占 ${category.percent}%，${category.count} 笔`}
+      accessibilityLabel={`${category.name}，${symbol}${centsToYuan(category.totalCents)}，占 ${category.percent}%，${category.count} 笔`}
       accessibilityHint={unfolds ? (expanded ? '收起子分类' : '展开子分类') : '查看记录'}
     >
       <View style={styles.disc}>
@@ -119,7 +125,7 @@ function CategoryRow({
             {category.name}
           </Text>
           <Text style={styles.percent}>{category.percent}%</Text>
-          <Text style={styles.amount}>¥{centsToYuan(category.totalCents)}</Text>
+          <Text style={styles.amount}>{symbol}{centsToYuan(category.totalCents)}</Text>
           <RichChevron tone="muted" direction={unfolds ? (expanded ? 'up' : 'down') : 'right'} scale={0.75} />
         </View>
         <Meter percent={category.percent} color={CHART_SERIES} height={5} />
@@ -132,7 +138,7 @@ function CategoryRow({
  * Ranked categories (largest first) with their share of the total; a category with subcategories
  * unfolds to show each subcategory's share of that category. Every row leads to its records.
  */
-export function CategoryBreakdownList({ breakdown, onOpenRecords }: Props) {
+export function CategoryBreakdownList({ breakdown, onOpenRecords, symbol = '¥' }: Props) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
   const toggle = (category: CategorySlice) => {
@@ -154,11 +160,12 @@ export function CategoryBreakdownList({ breakdown, onOpenRecords }: Props) {
         const open = expanded.has(category.categoryId);
         return (
           <View key={category.categoryId}>
-            <CategoryRow category={category} expanded={open} onPress={() => toggle(category)} />
+            <CategoryRow category={category} expanded={open} symbol={symbol} onPress={() => toggle(category)} />
             {open ? (
               <View style={styles.subList}>
                 {category.subcategories.map((slice) => (
                   <SubcategoryRow
+                    symbol={symbol}
                     key={slice.subcategoryId ?? 'none'}
                     category={category}
                     slice={slice}
