@@ -1,59 +1,50 @@
 import type { Category, CategoryKind, Subcategory } from '@/src/domain/types';
+import { normalizeCategoryColor } from '@/src/domain/categoryColors';
 import { mergeCategoryKinds } from '@/src/domain/categoryKind';
 import { newId } from '@/src/utils/id';
 
 import type { AppDb } from '../db';
 
+type CategoryRow = {
+  id: string;
+  name: string;
+  icon: string | null;
+  kind: CategoryKind;
+  color: string | null;
+};
+
+function toCategory(r: CategoryRow): Category {
+  return { id: r.id, name: r.name, icon: r.icon, kind: r.kind, color: normalizeCategoryColor(r.color) };
+}
+
 export async function listCategories(db: AppDb): Promise<Category[]> {
-  const rows = await db.getAllAsync<{
-    id: string;
-    name: string;
-    icon: string | null;
-    kind: CategoryKind;
-  }>(
-    'SELECT id, name, icon, kind FROM categories ORDER BY name ASC'
+  const rows = await db.getAllAsync<CategoryRow>(
+    'SELECT id, name, icon, kind, color FROM categories ORDER BY name ASC'
   );
-  return rows.map((r) => ({ id: r.id, name: r.name, icon: r.icon, kind: r.kind }));
+  return rows.map(toCategory);
 }
 
 export async function listCategoriesWithSubcategoryCounts(
   db: AppDb
 ): Promise<Array<Category & { subcategoryCount: number }>> {
-  const rows = await db.getAllAsync<{
-    id: string;
-    name: string;
-    icon: string | null;
-    kind: CategoryKind;
-    sub_cnt: number;
-  }>(
+  const rows = await db.getAllAsync<CategoryRow & { sub_cnt: number }>(
     `
-    SELECT c.id, c.name, c.icon, c.kind, COUNT(s.id) AS sub_cnt
+    SELECT c.id, c.name, c.icon, c.kind, c.color, COUNT(s.id) AS sub_cnt
     FROM categories c
     LEFT JOIN subcategories s ON s.category_id = c.id
-    GROUP BY c.id, c.name, c.icon, c.kind
+    GROUP BY c.id, c.name, c.icon, c.kind, c.color
     ORDER BY c.name ASC
     `
   );
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    icon: r.icon,
-    kind: r.kind,
-    subcategoryCount: r.sub_cnt ?? 0,
-  }));
+  return rows.map((r) => ({ ...toCategory(r), subcategoryCount: r.sub_cnt ?? 0 }));
 }
 
 export async function getCategoryByName(db: AppDb, name: string): Promise<Category | null> {
-  const row = await db.getFirstAsync<{
-    id: string;
-    name: string;
-    icon: string | null;
-    kind: CategoryKind;
-  }>(
-    'SELECT id, name, icon, kind FROM categories WHERE name = ?',
+  const row = await db.getFirstAsync<CategoryRow>(
+    'SELECT id, name, icon, kind, color FROM categories WHERE name = ?',
     [name.trim()]
   );
-  return row ? { id: row.id, name: row.name, icon: row.icon, kind: row.kind } : null;
+  return row ? toCategory(row) : null;
 }
 
 export async function createCategory(
@@ -72,7 +63,7 @@ export async function createCategory(
     `,
     [id, n, icon ?? null, kind, now, now]
   );
-  return { id, name: n, icon: icon ?? null, kind };
+  return { id, name: n, icon: icon ?? null, kind, color: null };
 }
 
 export async function updateCategory(
@@ -88,6 +79,17 @@ export async function updateCategory(
     `,
     [input.name.trim(), input.kind ?? null, now, input.id]
   );
+}
+
+/** Picks a colour for a category, or `null` to go back to 自动. Unknown keys are refused. */
+export async function setCategoryColor(db: AppDb, id: string, color: string | null): Promise<void> {
+  const key = color === null ? null : normalizeCategoryColor(color);
+  if (color !== null && key === null) throw new Error(`Unknown category colour: ${color}`);
+  await db.runAsync('UPDATE categories SET color = ?, updated_at = ? WHERE id = ?', [
+    key,
+    new Date().toISOString(),
+    id,
+  ]);
 }
 
 export async function canDeleteCategory(db: AppDb, id: string): Promise<boolean> {
@@ -112,16 +114,11 @@ export async function deleteCategory(db: AppDb, id: string): Promise<void> {
 }
 
 export async function getCategoryById(db: AppDb, id: string): Promise<Category | null> {
-  const row = await db.getFirstAsync<{
-    id: string;
-    name: string;
-    icon: string | null;
-    kind: CategoryKind;
-  }>(
-    'SELECT id, name, icon, kind FROM categories WHERE id = ?',
+  const row = await db.getFirstAsync<CategoryRow>(
+    'SELECT id, name, icon, kind, color FROM categories WHERE id = ?',
     [id]
   );
-  return row ? { id: row.id, name: row.name, icon: row.icon, kind: row.kind } : null;
+  return row ? toCategory(row) : null;
 }
 
 export async function ensureCategory(

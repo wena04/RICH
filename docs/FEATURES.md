@@ -54,7 +54,7 @@ derived real data; final on-device pixel review is tracked separately.
 - Progress, remaining or overspent state, and threshold colors per budget; 结余 for the month.
 - Original budget and plan example pages.
 - Archive/restore budgets and ended plans; manual budget order.
-- 趋势图: 支出/收入 switch, six-month month columns with hover/press-and-drag readout, ranked categories that unfold into subcategories, and the records behind any row.
+- 趋势图: 月/年 switch (header) and 支出/收入 pills. 月: six-month columns with a hover/press-and-drag readout. 年: the year's twelve months (tap one to open that month) and a link to its 年度账单. Both show a 构成 donut (top five categories plus 其余 N 类; tap or hover a slice or legend row for its amount) and the ranked categories that unfold into subcategories, each leading to its records. The same donut is on 年度账单 and 预算明细.
 - Budget detail: remaining/progress for a month (or all time for special budgets), the assigned expenses by category and subcategory, and their records.
 
 ### Data ownership and recovery
@@ -70,7 +70,7 @@ derived real data; final on-device pixel review is tracked separately.
 | Entity | Important fields and behavior |
 | --- | --- |
 | `accounts` | Unique name and account type |
-| `categories` | Unique name, optional icon, `expense \| income \| both` kind |
+| `categories` | Unique name, optional icon, `expense \| income \| both` kind, optional picked `color` (v15; null = 自动) |
 | `subcategories` | Parent-scoped unique name and guarded deletion |
 | `transactions` | Expense, income, or balance adjustment; integer cents; ISO date; account/category links |
 | `budget_envelopes` | Monthly/special budget, emoji, name, description, archive/order |

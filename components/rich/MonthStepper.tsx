@@ -25,6 +25,8 @@ type MonthStepperProps = {
   onLabelPress?: () => void;
   labelAccessibilityLabel?: string;
   labelExpanded?: boolean;
+  /** The arrows' names, for a stepper that moves by something other than a month. */
+  unit?: 'month' | 'year';
 };
 
 export function MonthStepper({
@@ -40,6 +42,7 @@ export function MonthStepper({
   onLabelPress,
   labelAccessibilityLabel,
   labelExpanded,
+  unit = 'month',
 }: MonthStepperProps) {
   const labelBoxStyle = [
     styles.labelBox,
@@ -51,7 +54,7 @@ export function MonthStepper({
     <View style={[styles.row, style]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="上一个月"
+        accessibilityLabel={unit === 'year' ? '上一年' : '上一个月'}
         hitSlop={6}
         onPress={onPrevious}
         style={[styles.button, { width: buttonSize, height: buttonSize }]}
@@ -82,7 +85,7 @@ export function MonthStepper({
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="下一个月"
+        accessibilityLabel={unit === 'year' ? '下一年' : '下一个月'}
         hitSlop={6}
         onPress={onNext}
         style={[styles.button, { width: buttonSize, height: buttonSize }]}

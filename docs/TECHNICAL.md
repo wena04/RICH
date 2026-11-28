@@ -142,6 +142,16 @@ Invariants:
   without making the missed ones. Deleting a rule keeps its records (`ON DELETE SET NULL`). A rule
   keeps its account, category and subcategory from being deleted.
 
+#### Category colours (migration v15)
+
+- `categories.color` holds a picked colour key from `src/domain/categoryColors.ts` (12 colours), or
+  NULL for 自动. Unknown keys read as 自动, so the palette can change without a migration.
+- Colours are resolved per chart (`resolveCategoryColors`): picked ones as picked; each 自动
+  category starts from a home colour hashed from its id and steps to the next colour nothing else
+  in that chart uses. The donut names five categories, so 自动 colours never repeat inside one.
+- Subcategories have no colour of their own; their meters use the category's at 55%.
+- Whole-database backups carry colours; CSV doesn't (imported categories start on 自动).
+
 #### `app_meta`
 
 Key/value settings kept with the data (and in database backups): `asset_goal_cents` (目标资产, in

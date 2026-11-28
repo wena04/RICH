@@ -127,10 +127,13 @@ Only **two** visible tabs + a center FAB. `more` and `transactions` have no tab 
 | Element | Trigger → Result |
 |---|---|
 | Back chevron | `router.back()`. |
-| 支出 / 收入 pills | Switch the series for the chart and the ranking. |
-| Month ‹ / › | Select a month; the six-month window moves only when the month leaves it. |
+| 月 / 年 (header, right) | 月: one month against the five before it. 年: the whole year (the month is remembered for 月). |
+| 支出 / 收入 pills | Switch the series for the chart, the donut and the ranking. |
+| Month ‹ / › (年: 上一年 / 下一年) | Select a month (or year); the six-month window moves only when the month leaves it. |
 | Month columns: hover (web, iPad pointer) or press-and-drag | Crosshair + readout (month total, the other type, 结余) follow the pointer. |
-| Month columns: tap / release | Select that month. VoiceOver: adjustable (swipe up/down). |
+| Month columns: tap / release | Select that month; in 年, switch to 月 on that month. VoiceOver: adjustable (swipe up/down). |
+| 支出构成 / 收入构成 donut (2+ categories) | Tap a slice or legend row → its name, amount and share in the middle; tap it again or the middle → the total. Hover does the same on web and iPad. |
+| 查看N年年度账单 (年 only) | `/annual?year=N`. |
 | Category row | Has named subcategories → unfolds them (share of the category); otherwise → `/records`. |
 | Subcategory row / 查看全部 N 笔 | `/records` filtered to that subcategory (未细分 = none) or the whole category. |
 Fully wired to real data; no dead buttons here.
@@ -142,7 +145,7 @@ Fully wired to real data; no dead buttons here.
 | 删除该预算 (coral bar) | Confirm → `deleteEnvelope` → back to the list. Blocked while a plan freezes the budget. |
 | Month ‹ / › (monthly budgets) | Between the budget's start month and this month. Special budgets show all time. |
 | Summary | 本月剩余 / 超支, progress, 本月预算 · 已用 · 计划冻结 · 已用比例. |
-| 支出构成 | The assigned expenses by category → subcategory (same list as 趋势图); rows open `/records` limited to the budget. |
+| 支出构成 | The 构成 donut (2+ categories) and the assigned expenses by category → subcategory (same as 趋势图); rows open `/records` limited to the budget. |
 | 本月记录 / 全部记录 | The assigned records, grouped by day like Home → `/transaction/[id]`. |
 
 ### Add — `app/transaction/new.tsx`
@@ -216,7 +219,7 @@ Reached from 更新余额 on an account's page. Opens showing the current balanc
 |---|---|
 | Back | `router.back()`. |
 | Category row / caret | `toggleExpand` → a row of subcategory icons ending with **添加子类**. |
-| Category "⋯" menu | `openEditCategory` → Edit-category modal (rename / delete). |
+| Category "⋯" menu | `openEditCategory` → Edit-category modal: rename, 用于, 颜色 (自动 or one of 12; names any category in the same list with the same colour), delete. |
 | Subcategory row | `openEditSubcategory` → Edit-subcategory modal. |
 | 添加子类 tile | `/categories/add?parentId=…` (name + icon). |
 | **+ 添加自定义** (bottom) | Opens `/categories/add`, with expense/income/both type and the full source-controlled icon catalog. |

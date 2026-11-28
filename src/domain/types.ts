@@ -21,6 +21,8 @@ export type Category = {
   name: string;
   icon?: string | null;
   kind: CategoryKind;
+  /** A picked colour key (src/domain/categoryColors.ts); `null` for 自动. */
+  color?: string | null;
 };
 
 export type Subcategory = {

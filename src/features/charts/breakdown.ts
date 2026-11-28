@@ -28,6 +28,8 @@ export type CategorySlice = {
   categoryId: string;
   name: string;
   icon: string | null;
+  /** The picked colour key, or `null` for 自动 (src/domain/categoryColors.ts). */
+  color: string | null;
   totalCents: number;
   count: number;
   /** Whole-number share of the breakdown total; the shares add up to 100. */
@@ -46,6 +48,8 @@ export type BreakdownRow = {
   categoryId: string;
   categoryName: string;
   categoryIcon: string | null;
+  /** Optional so older callers and tests can leave it out (自动). */
+  categoryColor?: string | null;
   subcategoryId: string | null;
   subcategoryName: string | null;
   subcategoryIcon: string | null;
@@ -93,6 +97,7 @@ export function buildBreakdown(rows: readonly BreakdownRow[]): Breakdown {
         categoryId: row.categoryId,
         name: row.categoryName,
         icon: row.categoryIcon,
+        color: row.categoryColor ?? null,
         totalCents: 0,
         count: 0,
         subcategories: [],
@@ -157,6 +162,7 @@ export async function getCategoryBreakdown(db: AppDb, filter: BreakdownFilter): 
     category_id: string;
     category_name: string;
     category_icon: string | null;
+    category_color: string | null;
     subcategory_id: string | null;
     subcategory_name: string | null;
     subcategory_icon: string | null;
@@ -164,7 +170,7 @@ export async function getCategoryBreakdown(db: AppDb, filter: BreakdownFilter): 
     count: number;
   }>(
     `SELECT
-       c.id AS category_id, c.name AS category_name, c.icon AS category_icon,
+       c.id AS category_id, c.name AS category_name, c.icon AS category_icon, c.color AS category_color,
        s.id AS subcategory_id, s.name AS subcategory_name, s.icon AS subcategory_icon,
        ${sumSql} AS total_cents, COUNT(*) AS count
      FROM transactions_converted t
@@ -179,6 +185,7 @@ export async function getCategoryBreakdown(db: AppDb, filter: BreakdownFilter): 
       categoryId: r.category_id,
       categoryName: r.category_name,
       categoryIcon: r.category_icon,
+      categoryColor: r.category_color,
       subcategoryId: r.subcategory_id,
       subcategoryName: r.subcategory_name,
       subcategoryIcon: r.subcategory_icon,

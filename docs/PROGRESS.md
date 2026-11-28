@@ -2,17 +2,21 @@
 
 Living implementation, source-parity, and verification status for Rich记账.
 
-**Last updated:** November 26, 2026
+**Last updated:** November 28, 2026
 
 **Phase:** original-app parity largely done; building the owner's feature list (`docs/FEATURE_MENU.md`)
 ahead of a rename and rebrand; on-device QA next
 
-**Latest pushed checkpoint:** the November 26 commit after `79fd14f` (currencies, US accounts, search,
-周期记账, 解锁保护, 预算提醒, 年度账单, online rates)
+**Latest pushed checkpoint:** the November 28 commit after `b9520fc` (趋势图 by year, the 构成 donut,
+category colours); `b9520fc` brought currencies, US accounts, search, 周期记账, 解锁保护, 预算提醒,
+年度账单 and online rates
 
 ## Where things stand — November 26, 2026
 
 Done since `79fd14f` (each has its own section below):
+- **趋势图 by year and a 构成 donut** (owner request, after the push): also on 年度账单 and 预算明细.
+- **Category colours** (owner request): 12 colours or 自动 per category, used by the donut and the
+  ranked lists.
 - **US accounts and currencies:**
   - US banks, cards and payment apps.
   - Each account in its own currency, with totals in a chosen 统计货币.
@@ -26,8 +30,9 @@ Done since `79fd14f` (each has its own section below):
 - **Decisions:**
   - The 成为Rich会员 band stays out; the app will be renamed and rebranded after the build-out.
   - The font re-subset and online rates were OK'd.
-- **Verification (web preview):** 170 unit tests and 255 flow steps pass at 393/402pt, the SE and
-  the folded Duo. The iOS bundle builds. Test tooling now lives in `~/rich-verify` (off-repo; macOS
+- **Verification (web preview):** 188 unit tests and 265 flow steps (with `pieflow` and
+  `colorflow`) pass at 393/402pt, the SE and the folded Duo. `se-xferflow` was rebuilt from
+  `xferflow` (the old copy drove the add-account screen from before the bank sheet). The iOS bundle builds. Test tooling now lives in `~/rich-verify` (off-repo; macOS
   had deleted the copy in /tmp).
 
 Not yet verified on a phone: 解锁保护, 设置记账提醒 notifications, 周期记账 on coming back to the
@@ -550,6 +555,48 @@ band stays out, since the app will be renamed and rebranded once everything is b
   storage). `currencyflow` feeds a known reply for 立即更新 and checks that typing a rate in turns
   it off; a live check got today's rates. 255/255 flow steps pass at all sizes.
 
+## 趋势图 by year, and a 构成 donut — November 26, 2026
+
+Owner request: a pie-chart view of spending, and the same views by year. Not in the original
+captures (they never showed 趋势图's chart view), so the columns and ranked bars stay and the donut is
+added beside them.
+- **月 / 年:** a switch in 趋势图's header. 年 shows the year's twelve months in the series green with
+  the year's total in the readout; tapping a month opens it in 月. The stepper moves by year
+  (上一年 / 下一年), and a 查看N年年度账单 row links to `/annual`.
+- **构成 donut** (`components/charts/CategoryDonut.tsx`, `src/features/charts/donut.ts`):
+  - The top five categories plus 其余 N 类. Tap or hover a slice or legend row for its name, amount
+    and share in the middle; tap it again or the middle for the total.
+  - Shown when there are two or more categories, on 趋势图 (月 and 年), 年度账单 (its card is now
+    支出构成) and 预算明细.
+- **Colour, first pass:** one green, darkest for the largest. Replaced the same day by category
+  colours (below), at the owner's request.
+- **Verified:** 178 unit tests (slices, the rest's share, angles, hit-testing), and the new `pieflow`
+  (9 steps at 393, the SE and the Duo: the donut's shares, legend and slice picking, hover, 年, a
+  year's month opening 月, no donut for one category, the 年度账单 link). `trendsflow`,
+  `se-trendsflow`, `annualflow`, `budgetwizard` and `homemonth` still pass (selectors updated for the
+  legend rows and 支出构成).
+
+## Category colours — November 26, 2026
+
+Owner request: choose a colour for each category; and what happens with many categories and
+subcategories?
+- **Pick:** 自定义 › ⋯ › 编辑分类 › 颜色: 自动 or one of 12 colours (`categories.color`, migration v15,
+  `setCategoryColor`). The note under the swatches names other categories in the same list that
+  picked the same colour.
+- **Many categories:** the donut names five and folds the rest into a gray 其余 N 类, so at most five
+  colours show at once. 自动 categories start from a colour hashed from their id and, within one
+  chart, step to a colour nothing else there uses, so 自动 colours never repeat inside a donut.
+  Picked colours are kept as picked, even if two match (the picker warns).
+- **Subcategories:** no colours of their own; their meters use the category's colour, lighter.
+- **The palette:** 12 colours in the light chart band, every pair ΔE ≥ 15 for full colour vision
+  (dataviz validator, all pairs). No twelve can also stay apart for colour-blind readers, so every
+  slice keeps its name in the legend. The ranked lists' meters use the same colours, so the list
+  matches the donut.
+- **Verified:** 188 unit tests (palette, 自动 stepping around picks and each other, storing and
+  refusing keys, the CHECK, colours reaching the breakdown and slices), and the new `colorflow`
+  (6 steps at 393, 402, the SE and the Duo: 自动 colours differ and the meters match, picking 金黄,
+  the shared-colour note, 自动 avoiding a picked colour, going back to 自动).
+
 ## 年度账单 (year in review) — November 26, 2026
 
 Feature-menu item 9; not in the original app.
@@ -716,8 +763,7 @@ chooses the category and taps 确定.
   encrypted.
 - The local web export is a convenient inspection surface; final iOS and Android safe-area,
   status-bar, keyboard, launcher-icon, and SQLite behavior require native-device verification.
-- No cloud sync, receipt attachments, authentication, or
-  multi-currency conversion is currently implemented in the replica.
+- No cloud sync, receipt attachments or authentication is implemented in the replica.
 - CSV v1 does not carry budget assignments; CSV v2 carries assignments and transfer links but not
   savings plans. The full database backup carries everything.
 

@@ -9,8 +9,9 @@ Full details of what exists are in `docs/FEATURES.md`.
 - **Recording:** 记一笔 for expenses and income with a calculator keypad, a category and
   subcategory, an account, a date and a note. Edit or delete any record. 余额更新 sets an account
   to its real balance. 账户转账 moves money between accounts.
-- **Home:** a month calendar, records grouped by day, and month and day totals. 趋势图 shows six
-  months of spending or income by category.
+- **Home:** a month calendar, records grouped by day, and month and day totals.
+- **趋势图:** spending or income by month or by year: columns per month, a donut of the categories
+  and the ranked list. The donut is also on 年度账单 and each budget's page.
 - **Accounts (资产管理):** 资金 (bank, WeChat, Alipay…), 信用 (credit cards, 花呗…) and 储值
   (transit card, deposits, stocks…), each with the original artwork. Also a 目标资产 goal with
   progress and a page per account with its records.
@@ -26,7 +27,8 @@ Full details of what exists are in `docs/FEATURES.md`.
   - Savings plans that set money aside from a budget each month until a target is reached.
   - 本月结余 history, archive and drag-to-reorder.
 - **Categories:** your own categories and subcategories with the original icon set; expense,
-  income or both.
+  income or both. Each category can have one of 12 colours for the charts (or 自动), and its
+  subcategories use a lighter shade of it.
 - **我的:** a nickname, days of record-keeping, plan and budget summaries, and a daily 记账提醒.
 - **Search (搜索记录):** find records by note, category, account or amount, from 我的 or 全部账单.
 - **年度账单:**

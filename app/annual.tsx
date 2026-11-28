@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StatusBar, StyleSheet, Text, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CategoryBreakdownList, type RecordsTarget } from '@/components/charts/CategoryBreakdownList';
+import { CategoryDonut } from '@/components/charts/CategoryDonut';
 import { MonthlyColumns } from '@/components/charts/MonthlyColumns';
 import { useCurrency } from '@/components/currency/CurrencyContext';
 import { MoneySymbol } from '@/components/currency/MoneySymbol';
@@ -209,7 +210,12 @@ export default function AnnualScreen() {
 
             {loaded && loaded.breakdown.categories.length ? (
               <View style={styles.card}>
-                <Text style={[styles.cardTitle, styles.rankTitle]}>支出排行</Text>
+                <Text style={[styles.cardTitle, styles.rankTitle]}>支出构成</Text>
+                {loaded.breakdown.categories.length > 1 ? (
+                  <View style={styles.donut}>
+                    <CategoryDonut key={year} breakdown={loaded.breakdown} kind="expense" symbol={displaySymbol} />
+                  </View>
+                ) : null}
                 <CategoryBreakdownList key={year} breakdown={loaded.breakdown} symbol={displaySymbol} onOpenRecords={openRecords} />
               </View>
             ) : null}
@@ -279,7 +285,8 @@ const baseStyles = StyleSheet.create({
   card: { marginHorizontal: 16, marginTop: 14, padding: 16, backgroundColor: '#FFFFFF' },
   cardHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   cardTitle: { flex: 1, fontSize: 15, fontWeight: '600', color: TEXT_PRIMARY },
-  rankTitle: { marginBottom: 6 },
+  rankTitle: { marginBottom: 10 },
+  donut: { marginBottom: 12 },
   tabs: { flexDirection: 'row', gap: 6 },
   tab: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: '#F2F2F2' },
   tabActive: { backgroundColor: TEXT_PRIMARY },

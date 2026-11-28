@@ -479,4 +479,12 @@ export const migrations: Migration[] = [
       `,
     ],
   },
+  {
+    // A colour the owner picked for a category (a key from src/domain/categoryColors.ts), or NULL for
+    // 自动. Charts colour 自动 categories themselves, so nothing is backfilled.
+    version: 15,
+    statements: [
+      `ALTER TABLE categories ADD COLUMN color TEXT CHECK (color IS NULL OR length(color) BETWEEN 1 AND 24);`,
+    ],
+  },
 ];

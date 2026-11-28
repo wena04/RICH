@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { KIND_BADGE, KIND_LABEL, budgetProgressColor } from '@/components/budget/budgetVisuals';
 import { CategoryBreakdownList, type RecordsTarget } from '@/components/charts/CategoryBreakdownList';
+import { CategoryDonut } from '@/components/charts/CategoryDonut';
 import { monthTitle } from '@/src/features/charts/labels';
 import { ProgressBar } from '@/components/rich';
 import { useCurrency } from '@/components/currency/CurrencyContext';
@@ -264,6 +265,16 @@ export default function BudgetDetailScreen() {
                   <Text style={styles.muted}>{loaded.breakdown.count} 笔</Text>
                 ) : null}
               </View>
+              {loaded.breakdown.categories.length > 1 ? (
+                <View style={styles.donut}>
+                  <CategoryDonut
+                    key={period}
+                    breakdown={loaded.breakdown}
+                    kind="expense"
+                    symbol={currencySymbol(envelope.currency)}
+                  />
+                </View>
+              ) : null}
               {loaded.breakdown.categories.length > 0 ? (
                 <CategoryBreakdownList
                   key={period}
@@ -330,6 +341,8 @@ const baseStyles = StyleSheet.create({
     backgroundColor: CARD_BACKGROUND,
   },
   flushCard: { paddingHorizontal: 0, paddingBottom: 8, overflow: 'hidden' },
+  // The donut sits inside the flush card's 16pt side margins.
+  donut: { paddingHorizontal: 16, paddingBottom: 12 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   emojiDisc: {
     width: 44,

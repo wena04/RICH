@@ -21,7 +21,10 @@ type Kind = 'expense' | 'income';
 type Props = {
   data: readonly MonthlyTotalsRow[];
   kind: Kind;
-  selectedMonth: string;
+  /** `null` draws every month in the series colour (a whole year), with `overall` in the readout. */
+  selectedMonth: string | null;
+  /** The readout's title while no month is selected or pointed at, e.g. «2026年». */
+  overallLabel?: string;
   onSelect: (month: string) => void;
   width: number;
   plotHeight?: number;
@@ -41,11 +44,11 @@ function signedYuan(cents: number, symbol: string) {
 
 /**
  * Month columns for one series (支出 or 收入). The selected month is drawn in the series colour and
- * the rest in gray. Hovering (web, iPad pointer) or pressing and dragging across the plot moves a
+ * the rest in gray; with no month selected every column is, and the readout gives the whole span. Hovering (web, iPad pointer) or pressing and dragging across the plot moves a
  * crosshair and updates the readout above it; releasing, tapping, or VoiceOver's adjust gesture
  * selects that month.
  */
-export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plotHeight = 112, currency = 'CNY' }: Props) {
+export function MonthlyColumns({ data, kind, selectedMonth, overallLabel, onSelect, width, plotHeight = 112, currency = 'CNY' }: Props) {
   const symbol = currencySymbol(currency);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const plotRef = useRef<View>(null);
@@ -55,9 +58,16 @@ export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plo
   const slot = count > 0 ? width / count : width;
   const barWidth = Math.max(6, Math.min(22, slot * 0.42));
   const max = Math.max(0, ...data.map((row) => valueOf(row, kind)));
-  const selectedIndex = data.findIndex((row) => row.month === selectedMonth);
-  const shownIndex = activeIndex ?? (selectedIndex >= 0 ? selectedIndex : count - 1);
-  const shown = data[shownIndex];
+  const all = selectedMonth === null;
+  const selectedIndex = all ? -1 : data.findIndex((row) => row.month === selectedMonth);
+  const shownIndex = activeIndex ?? (selectedIndex >= 0 ? selectedIndex : all ? null : count - 1);
+  // The whole span, while nothing is selected or pointed at.
+  const overall: MonthlyTotalsRow = {
+    month: '',
+    expenseCents: data.reduce((sum, row) => sum + row.expenseCents, 0),
+    incomeCents: data.reduce((sum, row) => sum + row.incomeCents, 0),
+  };
+  const shown = shownIndex === null ? (count > 0 ? overall : undefined) : data[shownIndex];
 
   const measure = useCallback(() => {
     plotRef.current?.measureInWindow((x) => {
@@ -100,7 +110,7 @@ export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plo
     <View style={{ width }}>
       <View style={styles.readout} accessibilityLiveRegion="polite">
         <Text style={styles.readoutLabel}>
-          {monthTitle(shown.month)}
+          {shownIndex === null ? (overallLabel ?? '') : monthTitle(shown.month)}
           {KIND_LABEL[kind]}
         </Text>
         <Text style={styles.readoutValue} numberOfLines={1} adjustsFontSizeToFit>
@@ -132,11 +142,13 @@ export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plo
         onPointerLeave={() => setActiveIndex(null)}
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel={`近 ${count} 个月${KIND_LABEL[kind]}`}
+        accessibilityLabel={all ? `${overallLabel ?? ''}每月${KIND_LABEL[kind]}` : `近 ${count} 个月${KIND_LABEL[kind]}`}
         accessibilityValue={{
-          text: `${monthTitle(data[selectedIndex >= 0 ? selectedIndex : count - 1].month)}，${KIND_LABEL[kind]} ${centsToYuan(
-            valueOf(data[selectedIndex >= 0 ? selectedIndex : count - 1], kind),
-          )} ${currencyUnit(currency)}`,
+          text: all
+            ? `${overallLabel ?? ''}${KIND_LABEL[kind]} ${centsToYuan(valueOf(overall, kind))} ${currencyUnit(currency)}`
+            : `${monthTitle(data[selectedIndex >= 0 ? selectedIndex : count - 1].month)}，${KIND_LABEL[kind]} ${centsToYuan(
+                valueOf(data[selectedIndex >= 0 ? selectedIndex : count - 1], kind),
+              )} ${currencyUnit(currency)}`,
         }}
         aria-valuenow={(selectedIndex >= 0 ? selectedIndex : count - 1) + 1}
         aria-valuemin={1}
@@ -149,8 +161,9 @@ export function MonthlyColumns({ data, kind, selectedMonth, onSelect, width, plo
             const value = valueOf(row, kind);
             // Leave headroom for the label over the tallest column.
             const height = max > 0 ? Math.max(value > 0 ? 3 : 0, (value / max) * (plotHeight - 20)) : 0;
-            const selected = index === selectedIndex;
             const active = index === activeIndex;
+            // A whole span stays in the series colour, except around the column being pointed at.
+            const selected = all ? activeIndex === null || active : index === selectedIndex;
             return (
               <View key={row.month} style={[styles.slot, { width: slot }]}>
                 {active ? <View style={styles.crosshair} /> : null}

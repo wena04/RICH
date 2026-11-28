@@ -178,19 +178,48 @@ Source: `components/charts/MonthlyColumns.tsx` (labels in `src/features/charts/l
   and iPad, press-and-drag on touch, with a crosshair on the active column. It replaces a floating
   tooltip so a finger never covers it. Tap or release selects a month.
 - Accessibility: the plot is one `adjustable` element; swipe up/down moves the selected month.
+- `selectedMonth={null}` (趋势图's 年) draws every column in #2C9B7A and the readout gives the
+  whole span under `overallLabel` (e.g. 2026年); pointing at a column grays the others.
+
+### `CategoryDonut`
+
+Source: `components/charts/CategoryDonut.tsx` (slices and hit-testing in `src/features/charts/donut.ts`)
+
+- A 124pt ring (19pt thick, scaled with the width) beside a legend of swatch, name and share.
+  Largest first, clockwise from 12 o'clock, with a 2pt white gap between slices.
+- Slices take their category's colour (`src/domain/categoryColors.ts`): the one picked in 编辑分类,
+  or 自动, which starts from a colour hashed from the category's id and moves on to one nothing else
+  in the chart uses. Up to five categories are named; the rest share one #D4D4D4 slice (其余 N 类, or
+  the category's own name and colour when only one is left). The legend always names every slice.
+- The 12 colours sit in the light chart band and differ by ΔE ≥ 15 for full colour vision (dataviz
+  validator, all pairs); no twelve stay apart under colour blindness, hence the names.
+- The middle shows the total (总支出, compact amount, N 笔), or the picked/hovered slice's name,
+  amount and share; that slice grows 4pt and the others fade to 30%.
+- Shown only with two or more categories; the ranked list under it stays the exact view and the
+  accessible one (legend rows are buttons; the ring reads out every share).
 
 ### `CategoryBreakdownList`
 
 Source: `components/charts/CategoryBreakdownList.tsx` (data from `src/features/charts/breakdown.ts`)
 
 - Ranked rows, largest first: 36pt #F7F7F7 disc with the category glyph, name, whole-number share
-  (shares add up to 100), amount, and a 5pt #2C9B7A meter of the share of the total.
+  (shares add up to 100), amount, and a 5pt meter (the category's colour) of the share of the total.
 - A category with named subcategories unfolds (chevron down/up) into 52pt subcategory rows
-  indented under the name: 28pt disc, share of the category, 3pt mint meter. Records filed under the
-  category itself appear as 未细分 with the category glyph at 50%. 查看全部 N 笔 closes the group.
+  indented under the name: 28pt disc, share of the category, 3pt meter (the category's colour,
+  lighter). Records filed under the category itself appear as 未细分 with the category glyph at 50%. 查看全部 N 笔 closes the group.
 - Every row leads to its records (`/records`); a category with no subcategories goes there
   directly. Hover lightens the row on web.
-- Identity comes from the glyph and name, not colour, so the list never needs more than one hue.
+- Meters take the category's donut colour (`categoryColorMap`), gray for categories the donut
+  collects into 其余; subcategory meters use the category's colour at 55%. Identity still comes from
+  the glyph and name.
+
+### `CategoryColorPicker`
+
+Source: `components/categories/CategoryColorPicker.tsx`
+
+- In 编辑分类: 自动 plus the 12 colours as 30pt swatches in two rows; the picked one has a 2pt black
+  ring. A note under it explains 自动, or names other categories in the same list that picked the
+  same colour.
 
 ### `MonthPickerSheet` and `WheelPicker`
 
@@ -321,8 +350,8 @@ then the standard bottom navigation. Changing budget state must not replace that
 | 记一笔 | contextual header, `DatePickerModal`, category grid, inline subcategory zone, `MoneyNumpad` |
 | 收入 entry | same composer with `DEFAULT_INCOME_CATEGORIES` |
 | 预算/计划 | budget summary matrix, `MonthStepper` when needed, `ProgressBar`, bottom nav |
-| 趋势图 | `ScreenHeader`, 支出/收入 pills + `MonthStepper` filter row, `MonthlyColumns`, `CategoryBreakdownList` |
-| 预算明细 | `ScreenHeader`, `MonthStepper`, `ProgressBar`, `CategoryBreakdownList`, `LedgerDays` |
+| 趋势图 | `ScreenHeader` with the 月/年 switch, 支出/收入 pills + `MonthStepper` filter row, `MonthlyColumns`, `CategoryDonut`, `CategoryBreakdownList` |
+| 预算明细 | `ScreenHeader`, `MonthStepper`, `ProgressBar`, `CategoryDonut`, `CategoryBreakdownList`, `LedgerDays` |
 | 记录 (filtered) | `ScreenHeader`, `LedgerDays` |
 | 交易详情 | `ScreenHeader`, square detail card, rectangular coral delete button |
 | 资产管理 | `ScreenHeader`, `AssetGoalIllustration`, account groups |

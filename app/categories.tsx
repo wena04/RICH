@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/rich';
 import { Text, View } from '@/components/Themed';
+import { CategoryColorPicker } from '@/components/categories/CategoryColorPicker';
 import { CategoryIcon } from '@/components/icons/CategoryIcon';
 import { 
   PRIMARY_GREEN, 
@@ -30,6 +31,7 @@ import {
   deleteSubcategory,
   listCategoriesWithSubcategoryCounts,
   listSubcategories,
+  setCategoryColor,
   updateCategory,
   updateSubcategory,
 } from '@/src/db/repo/categories';
@@ -55,6 +57,7 @@ export default function CategoriesScreen() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editCategoryName, setEditCategoryName] = useState('');
   const [editCategoryKind, setEditCategoryKind] = useState<CategoryKind>('expense');
+  const [editCategoryColor, setEditCategoryColor] = useState<string | null>(null);
   
   const [editingSubcategory, setEditingSubcategory] = useState<Subcategory | null>(null);
   const [editSubcategoryName, setEditSubcategoryName] = useState('');
@@ -108,6 +111,7 @@ export default function CategoriesScreen() {
     setEditingCategory(category);
     setEditCategoryName(category.name);
     setEditCategoryKind(category.kind);
+    setEditCategoryColor(category.color ?? null);
     setShowEditModal(true);
   }
 
@@ -124,6 +128,9 @@ export default function CategoriesScreen() {
     const db = await getDb();
     try {
       await updateCategory(db, { id: editingCategory.id, name, kind: editCategoryKind });
+      if ((editingCategory.color ?? null) !== editCategoryColor) {
+        await setCategoryColor(db, editingCategory.id, editCategoryColor);
+      }
       setShowEditModal(false);
       setEditingCategory(null);
       await refresh();
@@ -131,6 +138,20 @@ export default function CategoriesScreen() {
       Alert.alert('无法保存', error instanceof Error ? error.message : '分类名称可能已存在。');
     }
   }
+
+  // Others in the same list (支出 or 收入) that picked the colour being chosen.
+  const sharedColor = useMemo(() => {
+    if (!editingCategory || editCategoryColor === null) return [];
+    const lists = editCategoryKind === 'both' ? ['expense', 'income'] : [editCategoryKind];
+    return sortCategoriesForDisplay(categories)
+      .filter(
+        (category) =>
+          category.id !== editingCategory.id &&
+          category.color === editCategoryColor &&
+          (category.kind === 'both' || lists.includes(category.kind)),
+      )
+      .map((category) => category.name);
+  }, [categories, editingCategory, editCategoryColor, editCategoryKind]);
 
   async function onDeleteCategory() {
     if (!editingCategory) return;
@@ -247,7 +268,7 @@ export default function CategoriesScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`编辑${category.name}`}
-                accessibilityHint="修改分类名称、用途或删除分类"
+                accessibilityHint="修改分类名称、用途、颜色或删除分类"
                 style={({ pressed }) => [styles.menuButton, pressed && styles.menuButtonPressed]}
                 onPress={() => openEditCategory(category)}
               >
@@ -377,6 +398,15 @@ export default function CategoriesScreen() {
                     </Pressable>
                   ))}
                 </View>
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>颜色</Text>
+                <CategoryColorPicker
+                  value={editCategoryColor}
+                  onChange={setEditCategoryColor}
+                  sharedWith={sharedColor}
+                />
               </View>
 
               <Pressable style={styles.deleteButton} onPress={onDeleteCategory}>

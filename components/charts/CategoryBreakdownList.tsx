@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { CHART_SERIES, CHART_SERIES_LIGHT, CHART_TRACK } from '@/components/charts/tokens';
+import { CHART_REST, CHART_TRACK } from '@/components/charts/tokens';
 import { CategoryIcon } from '@/components/icons/CategoryIcon';
 import { RichChevron } from '@/components/rich/RichChevron';
 import { CATEGORY_FRAME_BACKGROUND, TEXT_PRIMARY, TEXT_SECONDARY } from '@/constants/Colors';
 import type { Breakdown, CategorySlice, SubcategorySlice } from '@/src/features/charts/breakdown';
+import { categoryColorMap } from '@/src/features/charts/donut';
 import { centsToYuan } from '@/src/utils/money';
 
 export type RecordsTarget = {
@@ -52,11 +53,13 @@ function SubcategoryRow({
   slice,
   onPress,
   symbol,
+  color,
 }: {
   category: CategorySlice;
   slice: SubcategorySlice;
   onPress: () => void;
   symbol: string;
+  color: string;
 }) {
   const [hovered, setHovered] = useState(false);
   const name = slice.name ?? UNSPLIT_LABEL;
@@ -86,7 +89,8 @@ function SubcategoryRow({
           <Text style={styles.subAmount}>{symbol}{centsToYuan(slice.totalCents)}</Text>
           <RichChevron tone="muted" scale={0.75} />
         </View>
-        <Meter percent={slice.percentOfCategory} color={CHART_SERIES_LIGHT} height={3} />
+        {/* The category's colour at 55%. */}
+        <Meter percent={slice.percentOfCategory} color={`${color}8C`} height={3} />
       </View>
     </Pressable>
   );
@@ -97,11 +101,13 @@ function CategoryRow({
   expanded,
   onPress,
   symbol,
+  color,
 }: {
   category: CategorySlice;
   expanded: boolean;
   onPress: () => void;
   symbol: string;
+  color: string;
 }) {
   const [hovered, setHovered] = useState(false);
   const unfolds = hasNamedSubcategories(category);
@@ -128,7 +134,7 @@ function CategoryRow({
           <Text style={styles.amount}>{symbol}{centsToYuan(category.totalCents)}</Text>
           <RichChevron tone="muted" direction={unfolds ? (expanded ? 'up' : 'down') : 'right'} scale={0.75} />
         </View>
-        <Meter percent={category.percent} color={CHART_SERIES} height={5} />
+        <Meter percent={category.percent} color={color} height={5} />
       </View>
     </Pressable>
   );
@@ -136,10 +142,13 @@ function CategoryRow({
 
 /**
  * Ranked categories (largest first) with their share of the total; a category with subcategories
- * unfolds to show each subcategory's share of that category. Every row leads to its records.
+ * unfolds to show each subcategory's share of that category. Every row leads to its records. Meters
+ * take the category's colour in the 构成 donut (gray for the ones it collects into 其余);
+ * subcategories share their category's, lighter.
  */
 export function CategoryBreakdownList({ breakdown, onOpenRecords, symbol = '¥' }: Props) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const colors = useMemo(() => categoryColorMap(breakdown), [breakdown]);
 
   const toggle = (category: CategorySlice) => {
     if (!hasNamedSubcategories(category)) {
@@ -160,12 +169,19 @@ export function CategoryBreakdownList({ breakdown, onOpenRecords, symbol = '¥' 
         const open = expanded.has(category.categoryId);
         return (
           <View key={category.categoryId}>
-            <CategoryRow category={category} expanded={open} symbol={symbol} onPress={() => toggle(category)} />
+            <CategoryRow
+              category={category}
+              expanded={open}
+              symbol={symbol}
+              color={colors.get(category.categoryId) ?? CHART_REST}
+              onPress={() => toggle(category)}
+            />
             {open ? (
               <View style={styles.subList}>
                 {category.subcategories.map((slice) => (
                   <SubcategoryRow
                     symbol={symbol}
+                    color={colors.get(category.categoryId) ?? CHART_REST}
                     key={slice.subcategoryId ?? 'none'}
                     category={category}
                     slice={slice}
