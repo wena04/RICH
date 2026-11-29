@@ -7,16 +7,22 @@ Living implementation, source-parity, and verification status for Rich记账.
 **Phase:** original-app parity largely done; building the owner's feature list (`docs/FEATURE_MENU.md`)
 ahead of a rename and rebrand; on-device QA next
 
-**Latest pushed checkpoint:** the November 28 commit after `b9520fc` (趋势图 by year, the 构成 donut,
-category colours); `b9520fc` brought currencies, US accounts, search, 周期记账, 解锁保护, 预算提醒,
-年度账单 and online rates
+**Latest pushed checkpoint:** `a169706` (November 28: 趋势图 by year, the 构成 donut, category colours),
+after `b9520fc` (November 26: currencies, US accounts, search, 周期记账, 解锁保护, 预算提醒, 年度账单,
+online rates)
 
-## Where things stand — November 26, 2026
+## Where things stand — November 28, 2026
 
-Done since `79fd14f` (each has its own section below):
-- **趋势图 by year and a 构成 donut** (owner request, after the push): also on 年度账单 and 预算明细.
-- **Category colours** (owner request): 12 colours or 自动 per category, used by the donut and the
-  ranked lists.
+In `a169706` (owner requests after testing in the browser; each has its own section below):
+- **趋势图 by year:** a 月/年 switch in the header. 年 shows the year's twelve months and total;
+  tapping a month opens it in 月, and a row links to that year's 年度账单.
+- **构成 donut:** the top five categories plus 其余 N 类, with a legend; tap or hover a slice for its
+  amount and share. On 趋势图, 年度账单 and 预算明细 whenever there are two or more categories.
+- **Category colours** (migration v15): 编辑分类 › 颜色, 自动 or one of 12. 自动 never repeats a colour
+  inside one chart; picked colours are kept, and the picker names others with the same one.
+  Subcategories use their category's colour, lighter. The ranked lists' meters match the donut.
+
+In `b9520fc`:
 - **US accounts and currencies:**
   - US banks, cards and payment apps.
   - Each account in its own currency, with totals in a chosen 统计货币.
@@ -27,19 +33,25 @@ Done since `79fd14f` (each has its own section below):
 - **Features from the menu:**
   - 1 搜索记录, 2 周期记账, 3 解锁保护 (Face ID), 4 预算提醒, 9 年度账单.
   - Each was independently code-reviewed, and the findings were fixed.
-- **Decisions:**
-  - The 成为Rich会员 band stays out; the app will be renamed and rebranded after the build-out.
-  - The font re-subset and online rates were OK'd.
-- **Verification (web preview):** 188 unit tests and 265 flow steps (with `pieflow` and
-  `colorflow`) pass at 393/402pt, the SE and the folded Duo. `se-xferflow` was rebuilt from
-  `xferflow` (the old copy drove the add-account screen from before the bank sheet). The iOS bundle builds. Test tooling now lives in `~/rich-verify` (off-repo; macOS
-  had deleted the copy in /tmp).
+
+Decisions:
+- The 成为Rich会员 band stays out; the app will be renamed and rebranded after the build-out.
+- The font re-subset and online rates were OK'd.
+- Charts: the donut was added beside the columns and ranked list, not instead of them (the
+  original's chart view was never captured). Category colours replaced a first one-green version
+  the same day, at the owner's request.
+
+Verification (web preview): 188 unit tests and 265 flow steps (with the new `pieflow` and
+`colorflow`) pass at 393/402pt, the SE and the folded Duo; the iOS bundle builds. `se-xferflow`
+was rebuilt from `xferflow` (the old copy drove the add-account screen from before the bank sheet).
+Test tooling lives in `~/rich-verify` (off-repo): `node serve.mjs dist` serves the web export on
+127.0.0.1:4173 and `node phone.mjs` opens an iPhone 16-sized window; both are stopped for now.
 
 Not yet verified on a phone: 解锁保护, 设置记账提醒 notifications, 周期记账 on coming back to the
 foreground, and the live rates fetch on iOS. A first Expo Go attempt (`expo start --lan`, home Wi-Fi,
 owner-approved) didn't connect. The Mac side checked out (firewall off, manifest served for SDK 54),
 so the next try should check iPhone › Privacy & Security › Local Network › Expo Go, the same Wi-Fi
-(192.168.68.x), and no VPN. The owner is testing in the browser preview first.
+(192.168.68.x), and no VPN.
 
 Next:
 - On-device QA.
@@ -47,7 +59,9 @@ Next:
   the original 设置记账提醒 and 设置).
 - The remaining feature-menu items (5 credit card due dates, 6 statement import, 7 receipt photos,
   8 tags, 10 IOUs, 11 分期, and the large ones).
-- A code review of 年度账单 and the online rates.
+- A code review of 年度账单, the online rates, the donut and category colours.
+- Possible follow-ups to the charts: a colour choice when adding a category (today it starts on
+  自动), a subcategory donut inside a category, and dark-mode steps for the 12 colours.
 
 ## Current objective
 
